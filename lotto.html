@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>로또 번호 추천기</title>
+<style>
+  :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--sub:#6b6b70;--line:#e4e2dc;--acc:#2f5bd3}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.5}
+  main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:26px;margin:8px 0 4px}
+  h2{font-size:17px;margin:0 0 12px}
+  .lead{color:var(--sub);margin:0 0 20px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  label{font-size:14px;color:var(--sub)}
+  select,input[type=number],textarea{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  textarea{width:100%;min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;padding:11px 22px;font-size:15px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .status{font-size:14px;padding:10px 12px;border-radius:8px;background:#f1f0ec}
+  .status.ok{background:#e8f3ea;color:#1e5b2c}
+  .status.warn{background:#fdf3e1;color:#7a4b00}
+  .games{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .game{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+  .game .tag{width:22px;font-weight:700;color:var(--sub)}
+  .balls{display:flex;gap:6px}
+  .ball{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px;text-shadow:0 1px 1px rgba(0,0,0,.25);box-shadow:inset -3px -3px 6px rgba(0,0,0,.18)}
+  .ball.sm{width:28px;height:28px;font-size:12px}
+  .b1{background:#f2b400}.b2{background:#3f7fd9}.b3{background:#e2493f}.b4{background:#8c8c93}.b5{background:#3fae56}
+  .ball.hit{outline:3px solid var(--ink);outline-offset:1px}
+  .meta{font-size:12px;color:var(--sub)}
+  .chart{display:grid;grid-template-columns:repeat(45,1fr);gap:2px;align-items:end;height:150px;margin-top:8px}
+  .bar{border-radius:3px 3px 0 0;position:relative;min-height:2px}
+  .axis{display:grid;grid-template-columns:repeat(45,1fr);gap:2px;font-size:9px;color:var(--sub);text-align:center;margin-top:2px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+  .grid3 h3{font-size:13px;margin:0 0 6px;color:var(--sub);font-weight:600}
+  .grid3 .balls{flex-wrap:wrap}
+  .note{font-size:13px;color:var(--sub)}
+  details summary{cursor:pointer;font-size:14px;color:var(--acc)}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎱 로또 번호 추천기</h1>
+  <p class="lead">역대 당첨번호 통계를 반영해 6/45 번호를 뽑아 줍니다.<br>
+  ※ 로또 추첨은 매번 독립적인 무작위 추첨이라 어떤 방법으로도 당첨 확률(1등 1/8,145,060)은 올라가지 않아요. 재미로 사용하세요.</p>
+
+  <!-- 1. 데이터 -->
+  <section class="card">
+    <h2>① 과거 당첨번호 데이터</h2>
+    <div id="dataStatus" class="status">데이터를 찾는 중…</div>
+    <details style="margin-top:12px" id="importBox">
+      <summary>데이터 불러오기 / 추가하기</summary>
+      <div style="margin-top:12px" class="note">
+        <b>방법 A.</b> 동행복권 홈페이지 → 당첨결과 → 회차별 당첨번호 → <b>엑셀 다운로드</b>로 받은 파일을 그대로 선택하세요. (CSV·TXT도 됩니다)
+      </div>
+      <div class="row" style="margin:8px 0 14px"><input type="file" id="fileIn" accept=".xls,.xlsx,.csv,.txt,.html,.htm,.json"></div>
+      <div class="note"><b>방법 B.</b> 한 줄에 한 회차씩 붙여넣기 — <code>회차 번호6개 보너스</code> 형식 (예: <code>1150 8 9 18 35 39 45 25</code>)</div>
+      <textarea id="pasteIn" placeholder="1150 8 9 18 35 39 45 25&#10;1149 ..."></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="pasteBtn">붙여넣은 데이터 추가</button>
+        <button id="clearBtn">저장된 데이터 지우기</button>
+      </div>
+      <p class="note" style="margin-top:10px">불러온 데이터는 이 브라우저에만 저장됩니다. 같은 폴더에 <code>lotto-data.json</code>이 있으면 자동으로 읽어요 (<code>tools/fetch_lotto.py</code>로 만들 수 있음).</p>
+    </details>
+  </section>
+
+  <!-- 2. 번호 뽑기 -->
+  <section class="card">
+    <h2>② 번호 뽑기</h2>
+    <div class="row">
+      <label>방식
+        <select id="strategy">
+          <option value="hot">자주 나온 번호 위주</option>
+          <option value="cold">덜 나온 번호 위주</option>
+          <option value="mix">섞기 (자주 3 + 덜 3)</option>
+          <option value="overdue">오래 안 나온 번호 위주</option>
+          <option value="random">완전 랜덤 (통계 미사용)</option>
+        </select>
+      </label>
+      <label>통계 범위
+        <select id="range">
+          <option value="0">전체 회차</option>
+          <option value="200">최근 200회</option>
+          <option value="100" selected>최근 100회</option>
+          <option value="50">최근 50회</option>
+          <option value="20">최근 20회</option>
+        </select>
+      </label>
+      <label>게임 수
+        <select id="count"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select>
+      </label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="drawBtn">번호 뽑기</button>
+      <button id="saveBtn" disabled>이 번호 저장</button>
+    </div>
+    <div class="games" id="games"></div>
+  </section>
+
+  <!-- 3. 통계 -->
+  <section class="card" id="statsCard">
+    <h2>③ 번호별 출현 통계 <span class="meta" id="statsRange"></span></h2>
+    <div id="statsBody">
+      <div class="chart" id="chart"></div>
+      <div class="axis" id="axis"></div>
+      <div class="grid3">
+        <div><h3>🔥 가장 많이 나온 번호</h3><div class="balls" id="hotList"></div></div>
+        <div><h3>🧊 가장 적게 나온 번호</h3><div class="balls" id="coldList"></div></div>
+        <div><h3>⏳ 가장 오래 안 나온 번호</h3><div class="balls" id="overdueList"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 저장한 번호 -->
+  <section class="card">
+    <h2>④ 저장한 번호 & 당첨 확인</h2>
+    <p class="note">저장한 날 이후 첫 추첨 회차와 비교합니다. 추첨 후 새 회차 데이터를 추가하면 결과가 표시돼요.</p>
+    <div id="saved"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const LS_DATA = 'lotto.draws.v1', LS_SAVED = 'lotto.saved.v1';
+  let draws = [];        // [{d, date, n:[6], b}]  d 내림차순
+  let lastGames = [];
+
+  // ---------- 유틸 ----------
+  const colorClass = n => 'b' + (n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5);
+  const ball = (n, opts = {}) => `<span class="ball ${opts.sm ? 'sm' : ''} ${colorClass(n)} ${opts.hit ? 'hit' : ''}">${n}</span>`;
+  const rand = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
+
+  // ---------- 데이터 정리 / 저장 ----------
+  function validDraw(n, b) {
+    if (n.length !== 6 || n.some(x => !Number.isInteger(x) || x < 1 || x > 45)) return false;
+    if (new Set(n).size !== 6) return false;
+    if (b != null && (b < 1 || b > 45 || n.includes(b))) return false;
+    return true;
+  }
+  function mergeDraws(list) {
+    const map = new Map(draws.map(x => [x.d, x]));
+    let added = 0;
+    for (const x of list) {
+      if (!validDraw(x.n, x.b) || !Number.isInteger(x.d) || x.d < 1) continue;
+      if (!map.has(x.d)) added++;
+      map.set(x.d, { d: x.d, date: x.date || (map.get(x.d) || {}).date || '', n: [...x.n].sort((a, b) => a - b), b: x.b ?? null });
+    }
+    draws = [...map.values()].sort((a, b) => b.d - a.d);
+    localStorage.setItem(LS_DATA, JSON.stringify(draws));
+    return added;
+  }
+
+  // ---------- 파서 ----------
+  const toInt = s => { const t = String(s).replace(/[,\s원]/g, ''); return /^\d+$/.test(t) ? +t : null; };
+  const dateRe = /(\d{4})[.\-\/년]\s*(\d{1,2})[.\-\/월]\s*(\d{1,2})/;
+
+  // 표의 한 행(셀 문자열 배열) → 회차 데이터
+  function parseCells(cells) {
+    cells = cells.map(c => String(c).trim()).filter(c => c !== '');
+    const ints = cells.map(toInt);
+    const nums = ints.filter(v => v !== null);
+    if (nums.length < 7) return null;
+    // 끝의 7개 = 번호 6개 + 보너스 (동행복권 엑셀/일반 형식 공통)
+    const tail = nums.slice(-7), n = tail.slice(0, 6), b = tail[6];
+    if (!validDraw(n, b)) return null;
+    let d = null, date = '';
+    const di = cells.findIndex(c => dateRe.test(c));
+    if (di >= 0) {
+      const m = cells[di].match(dateRe);
+      date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      for (let i = di - 1; i >= 0; i--) if (ints[i] !== null) { d = ints[i]; break; }   // 날짜 바로 앞 숫자 = 회차
+    }
+    if (d === null) { const m = cells.join(' ').match(/(\d+)\s*회/); if (m) d = +m[1]; }
+    if (d === null && nums.length === 8) d = nums[0];
+    if (d === null) return null;
+    return { d, date, n, b };
+  }
+
+  function parseText(text) {
+    text = text.trim();
+    if (!text) return [];
+    if (text[0] === '[' || text[0] === '{') {              // JSON
+      try {
+        let j = JSON.parse(text); if (!Array.isArray(j)) j = j.draws || [];
+        return j.map(x => ({ d: +(x.d ?? x.drwNo), date: x.date ?? x.drwNoDate ?? '',
+          n: x.n ?? [1, 2, 3, 4, 5, 6].map(i => +x['drwtNo' + i]), b: +(x.b ?? x.bnusNo) || null }));
+      } catch (e) { return []; }
+    }
+    if (/<t[rd][\s>]/i.test(text)) {                        // HTML 표 (동행복권 .xls)
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      return [...doc.querySelectorAll('tr')].map(tr => parseCells([...tr.children].map(td => td.textContent))).filter(Boolean);
+    }
+    return text.split(/\r?\n/).map(line => {               // CSV / 공백 구분
+      const cells = line.includes('\t') ? line.split('\t') : line.includes(',') && !/\d,\d{3}/.test(line) ? line.split(',') : line.split(/\s+/);
+      return parseCells(cells);
+    }).filter(Boolean);
+  }
+
+  async function readFile(file) {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error('진짜 .xlsx 파일은 읽을 수 없어요. 엑셀에서 "CSV"로 저장한 뒤 다시 선택해 주세요.');
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error('구형 엑셀(.xls) 바이너리 파일이에요. 엑셀에서 "CSV"로 저장한 뒤 다시 선택해 주세요.');
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('�')) { try { text = new TextDecoder('euc-kr').decode(buf); } catch (e) {} }
+    return parseText(text);
+  }
+
+  // ---------- 통계 ----------
+  function stats(rangeN) {
+    const src = rangeN > 0 ? draws.slice(0, rangeN) : draws;
+    const freq = Array(46).fill(0), last = Array(46).fill(-1);
+    src.forEach((x, i) => x.n.forEach(v => freq[v]++));
+    draws.forEach((x, i) => x.n.forEach(v => { if (last[v] < 0) last[v] = i; }));   // i회 전에 마지막 출현
+    const gap = last.map(v => v < 0 ? draws.length : v);
+    return { freq, gap, size: src.length };
+  }
+
+  // ---------- 가중치 비복원 추출 ----------
+  function weightedPick(weights, k, pool) {
+    const chosen = [];
+    pool = [...pool];
+    while (chosen.length < k && pool.length) {
+      const total = pool.reduce((s, n) => s + weights[n], 0);
+      let r = rand() * total, idx = pool.length - 1;
+      for (let i = 0; i < pool.length; i++) { r -= weights[pool[i]]; if (r < 0) { idx = i; break; } }
+      chosen.push(pool[idx]); pool.splice(idx, 1);
+    }
+    return chosen;
+  }
+  const ALL = Array.from({ length: 45 }, (_, i) => i + 1);
+
+  function makeGame(strategy, st) {
+    const flat = Array(46).fill(1);
+    if (strategy === 'random' || !st) return weightedPick(flat, 6, ALL);
+    const avg = st.size * 6 / 45 || 1;
+    // 평균 대비 비율로 정규화한 뒤 제곱해 차이를 적당히 강조
+    const hot = ALL.reduce((w, n) => (w[n] = Math.pow((st.freq[n] + 1) / (avg + 1), 2), w), Array(46).fill(0));
+    const cold = ALL.reduce((w, n) => (w[n] = Math.pow((avg + 1) / (st.freq[n] + 1), 2), w), Array(46).fill(0));
+    const overdue = ALL.reduce((w, n) => (w[n] = Math.pow(st.gap[n] + 1, 0.7), w), Array(46).fill(0));
+    if (strategy === 'hot') return weightedPick(hot, 6, ALL);
+    if (strategy === 'cold') return weightedPick(cold, 6, ALL);
+    if (strategy === 'overdue') return weightedPick(overdue, 6, ALL);
+    const a = weightedPick(hot, 3, ALL);
+    return a.concat(weightedPick(cold, 3, ALL.filter(n => !a.includes(n))));
+  }
+
+  // 과거 1등 조합과 완전히 같은 조합은 다시 뽑기
+  function isPastWinner(g) { const key = g.join(','); return draws.some(x => x.n.join(',') === key); }
+
+  // ---------- 렌더 ----------
+  function renderStatus() {
+    const s = $('dataStatus');
+    const hasData = draws.length > 0;
+    if (hasData) {
+      const latest = draws[0];
+      s.className = 'status ok';
+      s.innerHTML = `총 <b>${draws.length}</b>개 회차 불러옴 · 최신 <b>${latest.d}회</b>${latest.date ? ' (' + latest.date + ')' : ''} ` +
+        `<span class="balls" style="display:inline-flex;vertical-align:middle;margin-left:6px">${latest.n.map(n => ball(n, { sm: 1 })).join('')}` +
+        `${latest.b ? '<span style="align-self:center">+</span>' + ball(latest.b, { sm: 1 }) : ''}</span>`;
+    } else {
+      s.className = 'status warn';
+      s.innerHTML = '아직 과거 당첨번호 데이터가 없어요. 아래 <b>데이터 불러오기</b>로 추가하면 통계 기반 추천이 켜집니다. (지금은 완전 랜덤만 가능)';
+      $('importBox').open = true;
+    }
+    [...$('strategy').options].forEach(o => o.disabled = !hasData && o.value !== 'random');
+    if (!hasData) $('strategy').value = 'random';
+    $('statsCard').classList.toggle('hide', !hasData);
+  }
+
+  function renderStats() {
+    if (!draws.length) return;
+    const rangeN = +$('range').value;
+    const st = stats(rangeN);
+    $('statsRange').textContent = `(${rangeN ? '최근 ' + st.size + '회' : '전체 ' + st.size + '회'} 기준)`;
+    const max = Math.max(...st.freq.slice(1)) || 1;
+    $('chart').innerHTML = ALL.map(n =>
+      `<div class="bar ${colorClass(n)}" style="height:${(st.freq[n] / max * 100).toFixed(1)}%" title="${n}번: ${st.freq[n]}회"></div>`).join('');
+    $('axis').innerHTML = ALL.map(n => `<span>${n % 5 === 0 || n === 1 ? n : ''}</span>`).join('');
+    const byFreq = [...ALL].sort((a, b) => st.freq[b] - st.freq[a] || a - b);
+    const tip = (n, t) => `<span title="${t}">${ball(n, { sm: 1 })}</span>`;
+    $('hotList').innerHTML = byFreq.slice(0, 6).map(n => tip(n, st.freq[n] + '회')).join('');
+    $('coldList').innerHTML = byFreq.slice(-6).reverse().map(n => tip(n, st.freq[n] + '회')).join('');
+    $('overdueList').innerHTML = [...ALL].sort((a, b) => st.gap[b] - st.gap[a]).slice(0, 6).map(n => tip(n, st.gap[n] + '회째 미출현')).join('');
+  }
+
+  function describe(g, st) {
+    const sum = g.reduce((a, b) => a + b, 0), odd = g.filter(n => n % 2).length;
+    let s = `합계 ${sum} · 홀${odd}:짝${6 - odd}`;
+    if (st) s += ` · 출현 ${g.map(n => st.freq[n]).join('/')}회`;
+    return s;
+  }
+
+  function draw() {
+    const strategy = $('strategy').value, count = +$('count').value;
+    const st = draws.length ? stats(+$('range').value) : null;
+    lastGames = [];
+    for (let i = 0; i < count; i++) {
+      let g, tries = 0;
+      do { g = makeGame(strategy, st).sort((a, b) => a - b); } while ((isPastWinner(g) || lastGames.some(x => x.join() === g.join())) && ++tries < 50);
+      lastGames.push(g);
+    }
+    $('games').innerHTML = lastGames.map((g, i) =>
+      `<div class="game"><span class="tag">${'ABCDE'[i]}</span><div class="balls">${g.map(n => ball(n)).join('')}</div><span class="meta">${describe(g, st)}</span></div>`).join('');
+    $('saveBtn').disabled = false;
+  }
+
+  // ---------- 저장한 번호 ----------
+  const loadSaved = () => { try { return JSON.parse(localStorage.getItem(LS_SAVED)) || []; } catch (e) { return []; } };
+  function rankOf(g, x) {
+    const hit = g.filter(n => x.n.includes(n)).length, bonus = x.b && g.includes(x.b);
+    return hit === 6 ? '1등' : hit === 5 && bonus ? '2등' : hit === 5 ? '3등' : hit === 4 ? '4등' : hit === 3 ? '5등' : '낙첨';
+  }
+  function renderSaved() {
+    const saved = loadSaved();
+    if (!saved.length) { $('saved').innerHTML = '<p class="note">아직 저장한 번호가 없어요.</p>'; return; }
+    // 저장한 날 이후 처음 추첨된 회차와 비교 (날짜 정보가 없으면 최신 회차)
+    const target = s => {
+      if (!s.iso || !draws.some(x => x.date)) return draws[0];
+      return [...draws].reverse().find(x => x.date && x.date >= s.iso);
+    };
+    $('saved').innerHTML = `<table><tr><th>저장일</th><th>번호</th><th>결과</th><th></th></tr>` +
+      saved.map((s, i) => {
+        const g = s.n, x = target(s);
+        const res = !draws.length ? '-' : x ? `${x.d}회 ${rankOf(g, x)}` : '추첨 대기';
+        return `<tr><td class="meta">${s.at}</td><td><div class="balls">${g.map(n => ball(n, { sm: 1, hit: x && x.n.includes(n) })).join('')}</div></td>` +
+          `<td>${res}</td><td><button data-del="${i}" title="삭제">✕</button></td></tr>`;
+      }).join('') + '</table>';
+  }
+
+  // ---------- 이벤트 ----------
+  function afterDataChange(added, src) {
+    renderStatus(); renderStats(); renderSaved();
+    if (src) alert(`${src}: ${added}개 회차를 새로 추가했어요. (총 ${draws.length}개)`);
+  }
+  $('fileIn').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const list = await readFile(f);
+      if (!list.length) throw new Error('파일에서 당첨번호를 찾지 못했어요. 형식을 확인해 주세요.');
+      afterDataChange(mergeDraws(list), '파일');
+    } catch (err) { alert(err.message); }
+    e.target.value = '';
+  });
+  $('pasteBtn').addEventListener('click', () => {
+    const list = parseText($('pasteIn').value);
+    if (!list.length) return alert('읽을 수 있는 줄이 없어요. 예: 1150 8 9 18 35 39 45 25');
+    afterDataChange(mergeDraws(list), '붙여넣기'); $('pasteIn').value = '';
+  });
+  $('clearBtn').addEventListener('click', () => {
+    if (!confirm('이 브라우저에 저장된 당첨번호 데이터를 지울까요?')) return;
+    draws = []; localStorage.removeItem(LS_DATA); afterDataChange();
+  });
+  $('drawBtn').addEventListener('click', draw);
+  $('range').addEventListener('change', renderStats);
+  $('saveBtn').addEventListener('click', () => {
+    const now = new Date(), saved = loadSaved(), at = now.toLocaleDateString('ko-KR');
+    const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    lastGames.forEach(g => saved.unshift({ at, iso, n: g }));
+    localStorage.setItem(LS_SAVED, JSON.stringify(saved.slice(0, 100)));
+    $('saveBtn').disabled = true; renderSaved();
+  });
+  $('saved').addEventListener('click', e => {
+    const i = e.target.dataset.del; if (i == null) return;
+    const saved = loadSaved(); saved.splice(+i, 1); localStorage.setItem(LS_SAVED, JSON.stringify(saved)); renderSaved();
+  });
+
+  // ---------- 시작 ----------
+  (async () => {
+    try { draws = JSON.parse(localStorage.getItem(LS_DATA)) || []; } catch (e) { draws = []; }
+    if (location.protocol !== 'file:') try {
+      const r = await fetch('lotto-data.json', { cache: 'no-store' });
+      if (r.ok) mergeDraws(parseText(await r.text()));
+    } catch (e) { /* file:// 로 열었거나 파일이 없으면 무시 */ }
+    renderStatus(); renderStats(); renderSaved();
+  })();
+})();
+</script>
+</body>
+</html>
