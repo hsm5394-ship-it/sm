@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>메타 뮤즈, 한국 상륙</title>
+<style>html,body{margin:0;background:#0B0B0D;overflow:hidden}canvas{display:block;width:1080px;height:1920px}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Meta's personal AI agent Muse, launched in Korea on 2026-12-10, told as fast kinetic type.
+// Facts: Meta newsroom (about.fb.com/ko, 2026-12-10), ZDNet Korea, 전자신문, 머니투데이, Seoul Economic Daily.
+window.DURATION = 29; window.FPS = 30;
+const W = 1080, H = 1920, CX = W / 2, CY = 960;
+const BPM = 128, B = 60 / BPM;                 // one beat = 0.469 s; every cut lands on a beat
+const C = {bg: '#0B0B0D', ink: '#F4F1EA', dim: '#7A766F', acc: '#C6FF3D', red: '#FF4B33'};
+const g = document.getElementById('c').getContext('2d');
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lin = (t, a, b) => clamp((t - a) / (b - a));
+const outE = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const outBack = x => { const c = 2.4; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const BHS = s => `400 ${s}px BHS`, NK = (w, s) => `${w} ${s}px NotoKR`;
+
+// one line of type. Fast: letters land in ~0.22 s, the whole line leaves in 0.1 s.
+function line(t, t0, t1, str, y, {font = NK(900, 120), color = C.ink, mode = 'up', stagger = .02, x = CX, align = 'center', strike = -1} = {}) {
+  if (t < t0 || t >= t1) return;
+  g.save(); g.font = font; g.textBaseline = 'alphabetic';
+  const chars = [...str], widths = chars.map(c => g.measureText(c).width), total = widths.reduce((a, b) => a + b, 0);
+  let cx = align === 'center' ? x - total / 2 : x; const x0 = cx;
+  const out = lin(t, t1 - .1, t1);
+  chars.forEach((ch, i) => {
+    const a = t - (t0 + i * stagger); if (a < 0) { cx += widths[i]; return; }
+    let s = 1, dy = 0, al = 1;
+    if (mode === 'up') { const k = outE(clamp(a / .22)); dy = (1 - k) * 70; al = k; }
+    if (mode === 'slam') { s = 1 + 1.4 * (1 - outE(clamp(a / .18))); al = clamp(a / .06); }
+    if (mode === 'pop') { s = outBack(clamp(a / .26)); }
+    dy -= out * 60; al *= 1 - out;
+    g.save(); g.globalAlpha = al; g.fillStyle = color; g.translate(cx + widths[i] / 2, y + dy); g.scale(s, s);
+    g.textAlign = 'center'; g.fillText(ch, 0, 0); g.restore(); cx += widths[i];
+  });
+  if (strike >= 0) { // a line struck through the text
+    const k = io(lin(t, strike, strike + .2));
+    g.globalAlpha = 1 - out; g.fillStyle = C.red; g.fillRect(x0 - 10, y - 0.36 * parseInt(font.split(' ')[1]), (total + 20) * k, 12);
+  }
+  g.restore();
+}
+// highlighter bar behind a word
+function bar(t, t0, t1, y, w, h, col = C.acc) {
+  if (t < t0 || t >= t1) return; const k = io(clamp((t - t0) / .16));
+  g.fillStyle = col; g.globalAlpha = 1 - lin(t, t1 - .1, t1); g.fillRect(CX - w / 2, y - h * .8, w * k, h); g.globalAlpha = 1;
+}
+// a full-screen colour wipe that crosses on a cut
+function wipe(t, at, col = C.acc) {
+  const k = lin(t, at - .12, at + .12); if (k <= 0 || k >= 1) return;
+  const x = (io(k) * 2 - 1) * W * 1.2; g.save(); g.fillStyle = col; g.translate(CX + x, CY); g.rotate(-.22); g.fillRect(-W * .6, -H, W * 1.2, H * 2); g.restore();
+}
+function chip(t, t0, t1, str, x, y, col = C.ink, bg = '#1E1E22') {
+  if (t < t0 || t >= t1) return; const s = outBack(clamp((t - t0) / .22)); const out = lin(t, t1 - .1, t1);
+  g.save(); g.font = NK(900, 60); const w = g.measureText(str).width + 64;
+  g.globalAlpha = 1 - out; g.translate(x, y); g.scale(s, s);
+  g.fillStyle = bg; g.beginPath(); g.roundRect(-w / 2, -54, w, 96, 48); g.fill();
+  g.fillStyle = col; g.textAlign = 'center'; g.fillText(str, 0, 14); g.restore();
+}
+
+// beat grid: b(n) = time of beat n
+const b = n => n * B;
+// cuts (beat numbers) — also used for camera punches and the score
+const CUTS = [0, 2, 4, 6, 9, 11, 13, 14, 15, 16, 17, 18, 20, 23, 25, 26, 27, 28, 29, 30, 31, 32, 34, 36, 38, 40, 42, 44, 45, 46, 47, 48, 50, 52, 54, 56, 58];
+function punch(t) { let s = 1; for (const n of CUTS) { const a = t - b(n); if (a >= 0 && a < .25) s += .05 * (1 - a / .25) ** 2; } return s; }
+
+
+// background: giant outlined MUSE rows sliding sideways, faster right after each cut
+function marquee(t) {
+  let boost = 0; for (const n of CUTS) { const a = t - b(n); if (a >= 0 && a < .5) boost += (1 - a / .5) ** 2 * .35; }
+  g.save(); g.font = BHS(300); g.lineWidth = 3; g.strokeStyle = 'rgba(198,255,61,.09)';
+  const word = 'MUSE  ', w = g.measureText(word).width;
+  for (let r = 0; r < 6; r++) {
+    const dir = r % 2 ? 1 : -1, off = ((t * 220 + boost * 400) * dir + r * 170) % w;
+    for (let x = -w * 2 + off; x < W + w; x += w) g.strokeText(word, x, 200 + r * 330);
+  }
+  g.restore();
+}
+// burst of speed lines on hero hits
+const HERO = [6, 14.6, 43, 47, 55];
+function burst(t) {
+  for (const n of HERO) {
+    const a = t - b(n); if (a < 0 || a > .45) continue; const k = a / .45;
+    g.save(); g.translate(CX, CY); g.strokeStyle = n === 43 ? C.red : C.acc; g.lineCap = 'round';
+    for (let i = 0; i < 28; i++) {
+      const ang = i / 28 * Math.PI * 2 + n, r0 = 300 + 900 * outE(k), r1 = r0 + 160 * (1 - k);
+      g.globalAlpha = (1 - k) * .9; g.lineWidth = 10 * (1 - k) + 2;
+      g.beginPath(); g.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0); g.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1); g.stroke();
+    }
+    g.restore();
+  }
+}
+// tiny camera shake on slams
+function shake(t) { let a = 0; for (const n of HERO) { const d = t - b(n); if (d >= 0 && d < .3) a += (1 - d / .3) * 16; } return [Math.sin(t * 97) * a, Math.cos(t * 83) * a]; }
+
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  // top tag, always on
+  g.font = NK(700, 34); g.fillStyle = C.dim; g.textAlign = 'left'; g.globalAlpha = 1 - lin(t, b(58), b(58) + .2);
+  g.fillText('AI 뉴스 30초 · 2026.12', 80, 200); g.globalAlpha = 1;
+  marquee(t); burst(t);
+  const [sx, sy] = shake(t);
+  const s = punch(t); g.translate(CX + sx, CY + sy); g.scale(s, s); g.translate(-CX, -CY);
+
+  // 1 · hook (beats 0-9)
+  line(t, b(0), b(4), '메타가', 860, {font: NK(900, 150), mode: 'slam', stagger: .04});
+  line(t, b(2), b(4), '한국에 풀었다', 1060, {font: NK(900, 120), mode: 'up'});
+  line(t, b(4), b(9), 'AI 비서', 760, {font: NK(900, 100), color: C.dim, mode: 'up'});
+  bar(t, b(6), b(9), 1080, 760, 300);
+  line(t, b(6), b(9), '뮤즈', 1110, {font: NK(900, 280), color: C.bg, mode: 'slam', stagger: .06});
+  line(t, b(7), b(9), 'Muse', 1260, {font: BHS(90), color: C.acc, mode: 'up'});
+  wipe(t, b(9));
+
+  // 2 · what's different (beats 9-23)
+  line(t, b(9), b(13), '챗봇이랑', 860, {font: NK(900, 120), mode: 'up'});
+  line(t, b(10), b(13), '뭐가 달라?', 1040, {font: NK(900, 120), color: C.acc, mode: 'pop', stagger: .03});
+  line(t, b(13), b(14.6), '말만 하는 게 아니라', 960, {font: NK(900, 96), strike: b(13.6)});
+  line(t, b(14.6), b(18), '직접', 860, {font: NK(900, 200), color: C.acc, mode: 'slam', stagger: .05});
+  line(t, b(15.4), b(18), '해요', 1110, {font: NK(900, 200), mode: 'slam', stagger: .05});
+  // rapid verbs, one per beat
+  const verbs = ['검색', '예약', '이메일', '주문', '결제'];
+  verbs.forEach((v, i) => line(t, b(18 + i), b(19 + i), v, 1040, {font: NK(900, 230), color: i % 2 ? C.acc : C.ink, mode: 'slam', stagger: .03}));
+  line(t, b(18), b(23), '대신 해주는 것들', 700, {font: NK(700, 56), color: C.dim, mode: 'up'});
+  wipe(t, b(23), C.ink);
+
+  // 3 · keeps working (beats 23-29)
+  line(t, b(23), b(29), '앱을 닫아도', 860, {font: NK(900, 120), mode: 'up'});
+  line(t, b(25), b(29), '계속 일해요', 1060, {font: NK(900, 130), color: C.acc, mode: 'pop', stagger: .04});
+  if (t >= b(25) && t < b(29)) { // a spinner: still working
+    g.save(); g.translate(CX, 1320); g.rotate(t * 7); g.strokeStyle = C.acc; g.lineWidth = 14; g.lineCap = 'round';
+    g.globalAlpha = 1 - lin(t, b(29) - .1, b(29)); g.beginPath(); g.arc(0, 0, 56, 0, Math.PI * 1.4); g.stroke(); g.restore();
+  }
+
+  // 4 · Korean apps (beats 29-38)
+  line(t, b(29), b(38), '한국 앱이랑 연결', 560, {font: NK(900, 96), mode: 'up'});
+  const apps = [['11번가', 300, 820], ['G마켓', 760, 820], ['무신사', 280, 1000], ['올리브영', 740, 1000], ['요기요', 300, 1180], ['쏘카', 760, 1180], ['마이리얼트립', CX, 1360]];
+  apps.forEach(([n, x, y], i) => chip(t, b(30) + i * B * .5, b(38), n, x, y, i % 2 ? C.acc : C.ink));
+  line(t, b(34), b(38), '…등과 파트너십', 1540, {font: NK(700, 54), color: C.dim, mode: 'up'});
+  wipe(t, b(38));
+
+  // 5 · safety (beats 38-46)
+  line(t, b(38), b(42), '결제 버튼 누르기 전엔', 860, {font: NK(900, 90), mode: 'up', stagger: .015});
+  line(t, b(39), b(42), '꼭 물어봐요', 1060, {font: NK(900, 140), color: C.acc, mode: 'pop', stagger: .04});
+  line(t, b(42), b(46), '비밀번호·카드번호는', 860, {font: NK(900, 96), mode: 'up', stagger: .015});
+  line(t, b(43), b(46), '못 봐요', 1080, {font: NK(900, 190), color: C.red, mode: 'slam', stagger: .05});
+  wipe(t, b(46), C.ink);
+
+  // 6 · price + rollout (beats 46-54)
+  line(t, b(46), b(50), '가격은?', 820, {font: NK(900, 110), color: C.dim, mode: 'up'});
+  line(t, b(47), b(50), '기본 무료', 1080, {font: NK(900, 210), color: C.acc, mode: 'slam', stagger: .05});
+  line(t, b(50), b(54), '9월 미국에서 시작해', 560, {font: NK(900, 76), mode: 'up', stagger: .015});
+  const road = [['미국·캐나다', 800], ['일본·싱가포르', 940], ['영국·호주', 1080], ['EU', 1220], ['한국', 1400]];
+  road.forEach(([n, y], i) => chip(t, b(50.5) + i * B * .55, b(54), n, CX, y, i === 4 ? C.bg : C.ink, i === 4 ? C.acc : '#1E1E22'));
+
+  // 7 · outro (beats 54-62)
+  line(t, b(54), b(62), 'AI 비서 전쟁,', 860, {font: NK(900, 130), mode: 'slam', stagger: .04});
+  line(t, b(55), b(62), '한국 상륙', 1060, {font: NK(900, 150), color: C.acc, mode: 'pop', stagger: .05});
+  line(t, b(57), b(62), '써볼래요?', 1300, {font: NK(900, 90), mode: 'up'});
+  line(t, b(56), b(62), '출처: Meta 뉴스룸 (2026.12.10) · ZDNet Korea · 전자신문', 1780, {font: NK(700, 32), color: C.dim, stagger: .004});
+}
+
+const base = '../node_modules/@fontsource/';
+const faces = [
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-korean-700-normal.woff2)`, {weight: '600 700'}),
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-korean-900-normal.woff2)`, {weight: '800 900'}),
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-latin-700-normal.woff2)`, {weight: '600 900', unicodeRange: 'U+0000-00FF'}),
+  new FontFace('BHS', `url(${base}black-han-sans/files/black-han-sans-korean-400-normal.woff2)`),
+  new FontFace('BHS', `url(${base}black-han-sans/files/black-han-sans-latin-400-normal.woff2)`, {unicodeRange: 'U+0000-00FF'}),
+];
+Promise.all(faces.map(f => f.load().then(x => document.fonts.add(x)))).then(() => {
+  window.seek = seek;
+  if (!new URLSearchParams(location.search).has('render')) {
+    const t0 = performance.now(); const loop = () => { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; loop();
+  } else seek(0);
+});
+</script>
+</body>
+</html>
