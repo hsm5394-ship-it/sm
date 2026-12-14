@@ -11,6 +11,10 @@
   "license": "ISC",
   "dependencies": {
     "@fontsource/black-han-sans": "^5.3.1",
+    "@fontsource/do-hyeon": "^5.3.1",
+    "@fontsource/east-sea-dokdo": "^5.3.1",
+    "@fontsource/jua": "^5.3.1",
+    "@fontsource/nanum-pen-script": "^5.3.1",
     "@fontsource/noto-sans-kr": "^5.3.2"
   }
 }
