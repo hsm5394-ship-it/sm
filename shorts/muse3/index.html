@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>메타 뮤즈, 한국 상륙 (v3)</title>
+<link rel="stylesheet" href="../node_modules/@fontsource/black-han-sans/index.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/noto-sans-kr/500.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/noto-sans-kr/700.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/noto-sans-kr/900.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/nanum-pen-script/index.css">
+<style>html,body{margin:0;background:#FFF4E8;overflow:hidden}canvas{display:block;width:1080px;height:1920px}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Meta's Muse arriving in Korea, drawn entirely in code: an original robot mascot, phone mock-ups,
+// icons and a Seoul skyline on a cream ground with moving orange/purple waves; headlines enter from
+// every side. No third-party logos. Facts: Meta newsroom (2026-12-10), ZDNet Korea, 전자신문.
+window.DURATION = 29.5; window.FPS = 30;
+const W = 1080, H = 1920, B = 60 / 128, b = n => n * B;
+const CREAM = '#FFF4E8', PUR = '#4B22D6', PUR2 = '#6C3BFF', ORA = '#FF5A1F', ORA2 = '#FF8A3D', INK = '#1E1640', WHITE = '#FFFFFF', MINT = '#2BD9A8', LAV = '#CDBFFF';
+const HF = "'Black Han Sans'", UF = "'Noto Sans KR'", PF = "'Nanum Pen Script'";
+const g = document.getElementById('c').getContext('2d');
+
+const clamp = (x, a = 0, c = 1) => Math.max(a, Math.min(c, x));
+const lin = (t, a, c) => clamp((t - a) / (c - a));
+const outE = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const inC = x => x * x * x;
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const outBack = (x, c = 1.7) => 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const ell = (x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); };
+
+// ---------- element on stage: enters from a side, leaves to a side ----------
+function E(t, o, fn) {
+  const {t0, t1, x = 0, y = 0, from = 'B', to = 'F', dur = .42, out = .2, rot = 0, d = 1300, back = 1.6} = o;
+  if (t < t0 || t >= t1) return;
+  const a = t - t0, k = clamp(a / dur), e = outBack(k, back);
+  let dx = 0, dy = 0, sc = 1, al = 1, r = rot * Math.PI / 180;
+  if (from === 'L') { dx = -d * (1 - e); r -= (1 - k) * .25; }
+  if (from === 'R') { dx = d * (1 - e); r += (1 - k) * .25; }
+  if (from === 'T') dy = -d * (1 - e);
+  if (from === 'B') dy = d * (1 - e);
+  if (from === 'Z') { sc = 1 + 2.2 * (1 - outE(clamp(a / .28))); al = clamp(a / .08); }
+  if (from === 'P') sc = Math.max(0, outBack(clamp(a / .38), 2.6));
+  if (from === 'F') al = outE(k);
+  const xe = inC(clamp((t - (t1 - out)) / out));
+  if (to === 'L') dx -= d * xe; if (to === 'R') dx += d * xe;
+  if (to === 'T') dy -= d * xe; if (to === 'B') dy += d * xe;
+  if (to === 'P') sc *= 1 - xe; if (to === 'F') al *= 1 - xe;
+  if (to === 'Z') { sc *= 1 + 1.5 * xe; al *= 1 - xe; }
+  if (sc <= 0.001 || al <= 0.001) return;
+  g.save(); g.translate(x + dx, y + dy); g.rotate(r); g.scale(sc, sc); g.globalAlpha *= al; fn(a); g.restore();
+}
+
+// ---------- type ----------
+function fit(txt, size, font, max) { g.font = `${size}px ${font}`; const w = g.measureText(txt).width; return w > max ? size * max / w : size; }
+function head(txt, size, col, align = 'left', max = 940) {
+  size = fit(txt, size, HF, max); g.font = `${size}px ${HF}`; g.textAlign = align; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  g.fillStyle = col === ORA ? 'rgba(160,40,0,.22)' : 'rgba(40,10,140,.22)'; g.fillText(txt, 0, size * .07);
+  g.strokeStyle = WHITE; g.lineWidth = size * .1; g.strokeText(txt, 0, 0);
+  g.fillStyle = col; g.fillText(txt, 0, 0);
+}
+function pill(txt, size, bg, fg = WHITE, font = UF, weight = 700) {
+  g.font = `${weight} ${size}px ${font}`; const w = g.measureText(txt).width + size * 1.4, h = size * 1.75;
+  g.fillStyle = 'rgba(40,10,140,.18)'; rr(-w / 2, -h / 2 + 8, w, h, h / 2); g.fill();
+  g.fillStyle = bg; rr(-w / 2, -h / 2, w, h, h / 2); g.fill();
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, size * .06); g.textBaseline = 'alphabetic';
+  return w;
+}
+const SCR = '가나다라마바사아자차카타파하직접해요말만';
+function scramble(from, to, t, at) {
+  if (t < at) return from; const chars = [...to];
+  return chars.map((c, i) => (t >= at + .1 + i * .05 || c === ' ') ? c : SCR[Math.floor(hash(i * 7 + Math.floor(t * 24)) * SCR.length)]).join('');
+}
+function pen(txt, size, col) { g.font = `${size}px ${PF}`; g.fillStyle = col; g.textAlign = 'center'; g.fillText(txt, 0, 0); }
+
+// ---------- drawings ----------
+function star(x, y, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * .32 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); }
+function robot(s, t, {wave = true, happy = false} = {}) {
+  const bob = Math.sin(t * 5.5) * s * .05; g.save(); g.translate(0, bob);
+  g.fillStyle = 'rgba(60,30,140,.16)'; ell(0, 1.62 * s - bob, .8 * s, .13 * s); g.fill();
+  // left arm
+  g.save(); g.translate(-.5 * s, .78 * s); g.rotate(.55 + Math.sin(t * 4) * .08); armShape(s); g.restore();
+  // body
+  let gr = g.createRadialGradient(-.2 * s, .7 * s, .1 * s, 0, .95 * s, .75 * s); gr.addColorStop(0, WHITE); gr.addColorStop(1, '#D9CFFF');
+  g.fillStyle = gr; ell(0, .98 * s, .62 * s, .56 * s); g.fill();
+  g.fillStyle = PUR2; ell(0, 1.02 * s, .15 * s, .15 * s); g.fill(); g.fillStyle = WHITE; ell(-.04 * s, .97 * s, .05 * s, .05 * s); g.fill();
+  // right arm (waves)
+  g.save(); g.translate(.5 * s, .74 * s); g.rotate(wave ? -2.3 + Math.sin(t * 9) * .35 : -.55); armShape(s); g.restore();
+  // antenna
+  g.strokeStyle = '#B9A8FF'; g.lineWidth = .07 * s; g.beginPath(); g.moveTo(0, -.78 * s); g.lineTo(0, -1.08 * s); g.stroke();
+  g.fillStyle = ORA; ell(0, -1.12 * s, .11 * s, .11 * s); g.fill();
+  // ears
+  g.fillStyle = PUR2; ell(-1.0 * s, 0, .17 * s, .24 * s); g.fill(); ell(1.0 * s, 0, .17 * s, .24 * s); g.fill();
+  // head
+  gr = g.createRadialGradient(-.35 * s, -.45 * s, .1 * s, 0, 0, 1.15 * s); gr.addColorStop(0, WHITE); gr.addColorStop(1, '#DCD3FF');
+  g.fillStyle = gr; rr(-.98 * s, -.8 * s, 1.96 * s, 1.6 * s, .72 * s); g.fill();
+  // visor
+  gr = g.createLinearGradient(0, -.5 * s, 0, .5 * s); gr.addColorStop(0, '#2C1C78'); gr.addColorStop(1, '#0F0A33');
+  g.fillStyle = gr; rr(-.76 * s, -.52 * s, 1.52 * s, 1.04 * s, .46 * s); g.fill();
+  // eyes ^ ^ (blink)
+  const bl = (t % 2.6) < .12 ? .2 : 1; g.strokeStyle = '#6FF3FF'; g.lineWidth = .11 * s; g.lineCap = 'round';
+  for (const sx of [-1, 1]) { g.save(); g.translate(sx * .32 * s, .1 * s); g.scale(1, bl); g.beginPath(); g.arc(0, 0, .17 * s, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); g.restore(); }
+  if (happy) { g.beginPath(); g.arc(0, .14 * s, .13 * s, .15 * Math.PI, .85 * Math.PI); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.55)'; ell(-.5 * s, -.56 * s, .2 * s, .09 * s); g.fill();
+  g.restore();
+}
+function armShape(s) { const gr = g.createLinearGradient(0, 0, 0, .6 * s); gr.addColorStop(0, WHITE); gr.addColorStop(1, '#D3C8FF'); g.fillStyle = gr; rr(-.13 * s, 0, .26 * s, .62 * s, .13 * s); g.fill(); g.fillStyle = WHITE; ell(0, .62 * s, .17 * s, .17 * s); g.fill(); }
+
+function phone(w, h, screen) {
+  g.save(); g.shadowColor = 'rgba(40,20,120,.35)'; g.shadowBlur = 50; g.shadowOffsetY = 24;
+  g.fillStyle = '#17142A'; rr(-w / 2, -h / 2, w, h, 66); g.fill(); g.restore();
+  g.strokeStyle = '#3A3560'; g.lineWidth = 4; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 63); g.stroke();
+  const sw = w - 28, sh = h - 28; g.save(); g.translate(-sw / 2, -sh / 2); rr(0, 0, sw, sh, 54); g.clip();
+  const gr = g.createLinearGradient(0, 0, sw, sh); gr.addColorStop(0, '#F6F2FF'); gr.addColorStop(1, '#E7EEFF'); g.fillStyle = gr; g.fillRect(0, 0, sw, sh);
+  screen(sw, sh);
+  g.fillStyle = INK; g.font = `700 26px ${UF}`; g.textAlign = 'left'; g.fillText('9:41', 40, 52);
+  g.fillStyle = '#0B0A14'; rr(sw / 2 - 70, 22, 140, 40, 20); g.fill();
+  g.restore();
+}
+function check(x, y, r, done) {
+  if (done > 0) { g.fillStyle = MINT; ell(x, y, r * (.6 + .4 * outBack(done, 3)), r * (.6 + .4 * outBack(done, 3))); g.fill();
+    g.strokeStyle = WHITE; g.lineWidth = r * .28; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - r * .45, y); g.lineTo(x - r * .1, y + r * .38); g.lineTo(x + r * .5, y - r * .38); g.stroke(); }
+  else { g.strokeStyle = '#C9C2E8'; g.lineWidth = 4; ell(x, y, r, r); g.stroke(); }
+}
+function icon(name, r) {
+  g.strokeStyle = WHITE; g.fillStyle = WHITE; g.lineWidth = r * .13; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (name === 'search') { g.beginPath(); g.arc(-r * .12, -r * .12, r * .34, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(r * .14, r * .14); g.lineTo(r * .42, r * .42); g.stroke(); }
+  if (name === 'cal') { rr(-r * .45, -r * .35, r * .9, r * .8, r * .12); g.stroke(); g.beginPath(); g.moveTo(-r * .45, -r * .08); g.lineTo(r * .45, -r * .08); g.moveTo(-r * .2, -r * .5); g.lineTo(-r * .2, -r * .25); g.moveTo(r * .2, -r * .5); g.lineTo(r * .2, -r * .25); g.stroke();
+    for (let i = 0; i < 3; i++) { ell(-r * .22 + i * r * .22, r * .18, r * .05, r * .05); g.fill(); } }
+  if (name === 'mail') { rr(-r * .48, -r * .32, r * .96, r * .64, r * .1); g.stroke(); g.beginPath(); g.moveTo(-r * .44, -r * .26); g.lineTo(0, r * .08); g.lineTo(r * .44, -r * .26); g.stroke(); }
+  if (name === 'cart') { g.beginPath(); g.moveTo(-r * .5, -r * .38); g.lineTo(-r * .32, -r * .38); g.lineTo(-r * .18, r * .2); g.lineTo(r * .4, r * .2); g.lineTo(r * .5, -r * .2); g.lineTo(-r * .26, -r * .2); g.stroke();
+    ell(-r * .12, r * .4, r * .07, r * .07); g.fill(); ell(r * .32, r * .4, r * .07, r * .07); g.fill(); }
+  if (name === 'card') { rr(-r * .5, -r * .34, r, r * .68, r * .12); g.stroke(); g.fillRect(-r * .5, -r * .14, r, r * .14); g.fillRect(-r * .34, r * .12, r * .3, r * .08); }
+}
+function iconTile(name, label, col, r = 62) {
+  g.fillStyle = 'rgba(40,10,140,.15)'; ell(0, 8, r, r); g.fill(); g.fillStyle = col; ell(0, 0, r, r); g.fill(); icon(name, r);
+  g.font = `700 50px ${UF}`; g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(label, r + 24, 2); g.textBaseline = 'alphabetic';
+}
+function appTile(name, col, s = 150) {
+  g.save(); g.shadowColor = 'rgba(40,20,120,.25)'; g.shadowBlur = 24; g.shadowOffsetY = 12; g.fillStyle = col; rr(-s / 2, -s / 2, s, s, s * .26); g.fill(); g.restore();
+  g.fillStyle = 'rgba(255,255,255,.18)'; rr(-s / 2, -s / 2, s, s * .45, [s * .26, s * .26, 0, 0]); g.fill();
+  const lines = name.split('\n'); g.fillStyle = WHITE; g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((l, i) => { g.font = `900 ${Math.min(40, fit(l, 40, UF, s - 24))}px ${UF}`; g.fillText(l, 0, (i - (lines.length - 1) / 2) * 44); });
+  g.textBaseline = 'alphabetic';
+}
+function skyline(col, rise) {
+  g.save(); g.translate(0, (1 - rise) * 500); g.fillStyle = col;
+  const bs = [[30, 120, 210], [140, 90, 300], [235, 110, 240], [350, 70, 170], [425, 130, 330], [600, 120, 260], [725, 80, 360], [810, 110, 220], [925, 120, 290]];
+  for (const [x, w, h] of bs) g.fillRect(x, -h, w, h);
+  // hill + tower
+  g.beginPath(); g.ellipse(540, 0, 180, 130, 0, Math.PI, 0); g.fill();
+  g.fillRect(533, -420, 14, 300); rr(510, -460, 60, 52, 16); g.fill(); g.fillRect(537, -520, 6, 64);
+  g.fillRect(500, -330, 80, 18);
+  g.fillStyle = 'rgba(255,255,255,.55)'; for (const [x, w, h] of bs) for (let yy = -h + 30; yy < -20; yy += 44) for (let xx = x + 16; xx < x + w - 16; xx += 30) if (hash(xx * 3 + yy) > .45) g.fillRect(xx, yy, 12, 18);
+  g.restore();
+}
+function shield(s) {
+  const gr = g.createLinearGradient(0, -s, 0, s); gr.addColorStop(0, PUR2); gr.addColorStop(1, PUR);
+  g.save(); g.shadowColor = 'rgba(40,20,120,.35)'; g.shadowBlur = 40; g.shadowOffsetY = 20; g.fillStyle = gr;
+  g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * .55, -s * .75, s * .85, -s * .78); g.quadraticCurveTo(s * .9, s * .35, 0, s); g.quadraticCurveTo(-s * .9, s * .35, -s * .85, -s * .78); g.quadraticCurveTo(-s * .55, -s * .75, 0, -s); g.fill(); g.restore();
+  g.strokeStyle = WHITE; g.lineWidth = s * .09; g.beginPath(); g.arc(0, -s * .12, s * .2, Math.PI, 0); g.stroke();
+  g.fillStyle = WHITE; rr(-s * .32, -s * .12, s * .64, s * .48, s * .08); g.fill(); g.fillStyle = PUR; ell(0, s * .08, s * .07, s * .07); g.fill(); g.fillRect(-s * .03, s * .08, s * .06, s * .14);
+}
+function noSign(r) { g.strokeStyle = '#FF3B3B'; g.lineWidth = r * .16; ell(0, 0, r, r); g.stroke(); g.beginPath(); g.moveTo(-r * .7, -r * .7); g.lineTo(r * .7, r * .7); g.stroke(); }
+function cardShape(w) {
+  const h = w * .63, gr = g.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); gr.addColorStop(0, ORA2); gr.addColorStop(1, ORA);
+  g.save(); g.shadowColor = 'rgba(160,40,0,.3)'; g.shadowBlur = 30; g.shadowOffsetY = 14; g.fillStyle = gr; rr(-w / 2, -h / 2, w, h, w * .08); g.fill(); g.restore();
+  g.fillStyle = '#FFD66B'; rr(-w * .38, -h * .2, w * .18, h * .26, 8); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = `700 ${w * .09}px ${UF}`; g.textAlign = 'left'; g.fillText('**** **** ****', -w * .38, h * .3);
+}
+
+// ---------- background: cream with moving waves, grain ----------
+const grain = document.createElement('canvas'); grain.width = grain.height = 256;
+{ const c = grain.getContext('2d'), im = c.createImageData(256, 256); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < im.data.length; i += 4) { const v = rnd() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 22; } c.putImageData(im, 0, 0); }
+// per scene: orange wave baseline/amp, purple blob x,y,r
+const SC = [0, 7, 15, 22, 31, 36, 40, 47, 54, 63].map(b);
+const BGK = [[1500, 90, 980, 120, 230], [1620, 70, 60, 260, 210], [1560, 110, 1040, 1700, 260], [1640, 60, 1000, 140, 200], [1580, 90, 80, 1650, 240], [1600, 80, 1020, 260, 220], [1540, 100, 60, 200, 260], [1620, 70, 1020, 1680, 230], [1480, 110, 980, 160, 220]];
+function scene(t) { let i = 0; while (i < SC.length - 2 && t >= SC[i + 1]) i++; return i; }
+function background(t) {
+  const i = scene(t), k = i ? io(clamp((t - SC[i] + .15) / .5)) : 1, A = BGK[Math.max(0, i - 1)], Bk = BGK[i];
+  const p = A.map((v, j) => v + (Bk[j] - v) * k);
+  g.fillStyle = CREAM; g.fillRect(0, 0, W, H);
+  // purple blob
+  let gr = g.createRadialGradient(p[2], p[3], 10, p[2], p[3], p[4] * 1.3); gr.addColorStop(0, PUR2); gr.addColorStop(1, PUR);
+  g.fillStyle = gr; g.beginPath(); for (let a = 0; a <= 64; a++) { const th = a / 64 * Math.PI * 2, rr2 = p[4] * (1 + .08 * Math.sin(th * 3 + t * 1.6)); g.lineTo(p[2] + Math.cos(th) * rr2, p[3] + Math.sin(th) * rr2); } g.fill();
+  // orange wave (two layers)
+  for (const [off, c1, c2, ph] of [[-60, '#FFB27A', '#FF9A55', 1.3], [0, ORA2, ORA, 0]]) {
+    gr = g.createLinearGradient(0, p[0] - 100, 0, H); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 20) g.lineTo(x, p[0] + off + Math.sin(x / 260 + t * 1.2 + ph) * p[1] + Math.sin(x / 120 - t * .8) * 14);
+    g.lineTo(W, H); g.fill();
+  }
+  // floating sparkles
+  for (let j = 0; j < 7; j++) { const x = 80 + hash(j) * 920, y = 220 + hash(j + 9) * 1300 + Math.sin(t * 1.3 + j) * 18; star(x, y, 14 + hash(j + 3) * 14, j % 2 ? 'rgba(108,59,255,.35)' : 'rgba(255,138,61,.45)'); }
+}
+function overlayGrain() { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W, H); g.restore(); }
+// diagonal swipe between some scenes
+const SWIPES = [7, 22, 40, 54].map(b);
+function swipe(t) { for (const ts of SWIPES) { const k = (t - ts + .28) / .56; if (k < 0 || k > 1) continue; const x = -1900 + io(k) * 3800;
+  g.save(); g.translate(540 + x, 960); g.rotate(.32); g.fillStyle = ORA; g.fillRect(-520, -1600, 560, 3200); g.fillStyle = PUR; g.fillRect(40, -1600, 760, 3200); g.restore(); } }
+const HITS = [1, 2, 7, 8, 10.5, 15, 16, 22, 23, 31, 32, 36, 37, 40, 42, 47, 51, 54, 55, 57].map(b);
+function punch(t) { let s = 1; for (const h of HITS) { const a = t - h; if (a >= 0 && a < .25) s += .03 * (1 - a / .25) ** 2; } return s; }
+
+// confetti
+const CONF = Array.from({length: 46}, (_, i) => ({a: -Math.PI / 2 + (hash(i) - .5) * 2.4, v: 900 + hash(i + 50) * 900, c: [ORA, PUR2, MINT, '#FFD23F'][i % 4], s: 10 + hash(i + 9) * 14, sp: (hash(i + 4) - .5) * 14}));
+function confetti(t, t0, x, y) { const a = t - t0; if (a < 0 || a > 1.6) return; for (const p of CONF) { const px = x + Math.cos(p.a) * p.v * a, py = y + Math.sin(p.a) * p.v * a + 1500 * a * a;
+  g.save(); g.translate(px, py); g.rotate(p.sp * a); g.globalAlpha = 1 - lin(a, 1.1, 1.6); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); } }
+
+// ---------- the film ----------
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  background(t);
+  const s = punch(t); g.translate(540, 960); g.scale(s, s); g.translate(-540, -960);
+  const S = SC;
+  // top tag
+  E(t, {t0: 0, t1: 29.5, x: 70, y: 235, from: 'F', to: 'F'}, () => { g.save(); g.translate(0, 0); g.font = `700 36px ${UF}`; const w = g.measureText('AI 뉴스 · 뮤즈').width + 50;
+    g.fillStyle = WHITE; rr(0, -40, w, 62, 31); g.fill(); g.strokeStyle = PUR; g.lineWidth = 4; g.stroke(); g.fillStyle = PUR; g.textAlign = 'left'; g.fillText('AI 뉴스 · 뮤즈', 25, 4); g.restore(); });
+
+  // 1 — hook
+  E(t, {t0: S[0] + .1, t1: S[1], x: 0, y: 1560, from: 'B', to: 'B', d: 600, back: 1}, () => skyline(LAV, 1));
+  E(t, {t0: S[0] + .02, t1: S[1], x: 70, y: 430, from: 'L', to: 'L'}, () => head('메타가 한국에', 150, PUR));
+  E(t, {t0: b(1), t1: S[1], x: 70, y: 640, from: 'R', to: 'R', rot: -2}, () => head('풀었다!', 210, ORA));
+  E(t, {t0: b(2), t1: S[1], x: 540, y: 790, from: 'T', to: 'T'}, () => pill('AI 비서 뮤즈 (Muse)', 60, PUR));
+  E(t, {t0: b(2.6), t1: S[1], x: 560, y: 1170, from: 'B', to: 'B', d: 1000}, a => robot(200, t));
+  [[150, 1000, 1], [930, 990, 2], [880, 1300, 3]].forEach(([x, y, j]) => E(t, {t0: b(3 + j * .3), t1: S[1], x, y, from: 'P', to: 'P'}, () => star(0, 0, 34, j % 2 ? PUR2 : ORA)));
+
+  // 2 — not just talk
+  E(t, {t0: S[1], t1: S[2], x: 70, y: 410, from: 'T', to: 'T'}, () => head('챗봇이랑', 150, ORA));
+  E(t, {t0: b(7.6), t1: S[2], x: 70, y: 590, from: 'L', to: 'L'}, () => head('뭐가 달라?', 165, PUR));
+  E(t, {t0: b(8.6), t1: S[2], x: 540, y: 735, from: 'R', to: 'L'}, () => { const morphAt = b(10.5); pill(scramble('말만 하는 게 아니라', '직접 다 해요!', t, morphAt), 58, t >= morphAt + .1 ? ORA : PUR); });
+  E(t, {t0: b(9.2), t1: S[2], x: 290, y: 1250, from: 'B', to: 'B', rot: -4}, () => phone(420, 820, (sw, sh) => {
+    g.fillStyle = PUR; g.font = `900 64px ${UF}`; g.textAlign = 'left'; g.fillText('Muse', 40, 150);
+    g.fillStyle = WHITE; rr(30, 185, sw - 60, 90, 26); g.fill(); g.fillStyle = INK; g.font = `500 28px ${UF}`; g.fillText('무엇을 해드릴까요?', 54, 240);
+    ['정보 검색하기', '식당 예약하기', '이메일 보내기', '상품 주문하기', '결제 준비하기'].forEach((l, i) => {
+      const y = 340 + i * 82, dn = lin(t, b(11) + i * B * .55, b(11) + i * B * .55 + .25); check(62, y, 22, dn);
+      g.fillStyle = dn > 0 ? INK : '#9A93B8'; g.font = `700 30px ${UF}`; g.textAlign = 'left'; g.fillText(l, 100, y + 10); });
+  }));
+  [['search', '검색', PUR2], ['cal', '예약', MINT], ['mail', '이메일', ORA], ['cart', '주문', '#FF4D8D'], ['card', '결제', '#2E7BFF']].forEach(([n, l, c], i) =>
+    E(t, {t0: b(11) + i * B * .55, t1: S[2], x: 690, y: 920 + i * 150, from: 'R', to: 'R'}, () => iconTile(n, l, c)));
+
+  // 3 — keeps working
+  E(t, {t0: S[2], t1: S[3], x: 1010, y: 410, from: 'R', to: 'R'}, () => head('앱을 닫아도', 155, PUR, 'right'));
+  E(t, {t0: b(16), t1: S[3], x: 70, y: 600, from: 'L', to: 'L'}, () => head('계속 일해요', 170, ORA));
+  E(t, {t0: b(15.4), t1: S[3], x: 360, y: 1230, from: 'B', to: 'B', rot: 3}, () => phone(400, 780, (sw, sh) => {
+    // home screen grid
+    const cols = ['#FF8A3D', '#6C3BFF', '#2BD9A8', '#FF4D8D', '#2E7BFF', '#FFD23F', '#8B5CF6', '#22C55E'];
+    for (let i = 0; i < 16; i++) { g.fillStyle = cols[i % 8]; rr(42 + (i % 4) * 82, 110 + Math.floor(i / 4) * 100, 60, 60, 16); g.fill(); }
+    // the app, closing
+    const c = io(lin(t, b(17.5), b(17.5) + .4)); if (c < 1) { g.save(); g.translate(sw / 2, sh * .9); g.scale(1 - c * .9, 1 - c * .9); g.translate(-sw / 2, -sh * .9); g.globalAlpha = 1 - c * .6;
+      const gr = g.createLinearGradient(0, 0, 0, sh); gr.addColorStop(0, '#F6F2FF'); gr.addColorStop(1, '#E3DBFF'); g.fillStyle = gr; rr(0, 0, sw, sh, 54); g.fill();
+      g.fillStyle = PUR; g.font = `900 60px ${UF}`; g.textAlign = 'center'; g.fillText('Muse', sw / 2, 300); g.fillStyle = INK; g.font = `500 28px ${UF}`; g.fillText('작업을 맡겨주세요', sw / 2, 360); g.restore(); }
+    g.fillStyle = INK; rr(sw / 2 - 70, sh - 26, 140, 8, 4); g.fill();
+  }));
+  E(t, {t0: b(18), t1: S[3], x: 800, y: 1120, from: 'R', to: 'R', rot: -3}, () => {
+    g.save(); g.shadowColor = 'rgba(40,20,120,.3)'; g.shadowBlur = 36; g.shadowOffsetY = 16; g.fillStyle = WHITE; rr(-180, -150, 360, 300, 40); g.fill(); g.restore();
+    const pr = io(lin(t, b(18.5), b(21))); g.lineWidth = 12; g.lineCap = 'round';
+    if (pr < 1) { g.strokeStyle = PUR2; g.beginPath(); g.arc(0, -55, 42, t * 7, t * 7 + 4.2); g.stroke(); } else check(0, -55, 44, lin(t, b(21), b(21) + .25));
+    g.fillStyle = INK; g.font = `900 38px ${UF}`; g.textAlign = 'center'; g.fillText(pr < 1 ? '작업 진행 중' : '완료!', 0, 40);
+    g.fillStyle = '#E6E0FA'; rr(-130, 75, 260, 20, 10); g.fill(); g.fillStyle = MINT; rr(-130, 75, 260 * pr, 20, 10); g.fill();
+  });
+  E(t, {t0: b(19), t1: S[3], x: 770, y: 800, from: 'F', to: 'F', rot: -5}, () => { pen('백그라운드에서도 척척!', 76, PUR);
+    g.strokeStyle = PUR; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(40, 30); g.quadraticCurveTo(90, 90, 40, 150); g.moveTo(22, 128); g.lineTo(40, 150); g.lineTo(64, 136); g.stroke(); });
+
+  // 4 — Korean apps
+  E(t, {t0: S[3], t1: S[4], x: 70, y: 410, from: 'T', to: 'T'}, () => head('한국 앱이랑', 155, PUR));
+  E(t, {t0: b(23), t1: S[4], x: 70, y: 640, from: 'L', to: 'L', rot: -3}, () => head('연결!', 230, ORA));
+  const APPS = [['11번가', '#FF3B3B', 190, 900], ['G마켓', '#2DB400', 890, 860], ['무신사', '#111111', 160, 1150], ['올리브영', '#9ACD32', 920, 1120], ['요기요', '#FA0050', 190, 1400], ['쏘카', '#00A8FF', 890, 1380], ['마이리얼\n트립', '#3A7BFF', 540, 1600]];
+  E(t, {t0: b(23.5), t1: S[4], x: 540, y: 1180, from: 'B', to: 'B'}, () => phone(380, 700, (sw, sh) => {
+    g.save(); g.translate(sw / 2, 260); robot(90, t, {wave: false, happy: true}); g.restore();
+    g.fillStyle = PUR; g.font = `900 50px ${UF}`; g.textAlign = 'center'; g.fillText('Muse', sw / 2, 470);
+    g.fillStyle = INK; g.font = `700 26px ${UF}`; g.fillText('이제 한국 앱도', sw / 2, 530); g.fillText('연결돼요!', sw / 2, 568);
+  }));
+  APPS.forEach(([n, c, x, y], i) => {
+    const t0 = b(25) + i * B * .5, land = t0 + .4;
+    if (t >= land && t < S[4]) { g.save(); g.globalAlpha = (1 - lin(t, S[4] - .2, S[4])) * .8; g.strokeStyle = PUR2; g.lineWidth = 6; g.setLineDash([14, 12]); g.lineDashOffset = -t * 60;
+      const k = io(lin(t, land, land + .3)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (540 - x) * .8 * k, y + (1180 - y) * .8 * k); g.stroke(); g.restore(); }
+    E(t, {t0, t1: S[4], x, y, from: i === 6 ? 'B' : x < 540 ? 'L' : 'R', to: x < 540 ? 'L' : 'R', rot: (hash(i) - .5) * 14}, () => appTile(n, c));
+  });
+
+  // 5a — asks before paying
+  E(t, {t0: S[4], t1: S[5], x: 70, y: 410, from: 'L', to: 'L'}, () => head('결제 전엔', 160, PUR));
+  E(t, {t0: b(32), t1: S[5], x: 1010, y: 600, from: 'R', to: 'R'}, () => head('꼭 물어봐요!', 165, ORA, 'right'));
+  E(t, {t0: b(31.5), t1: S[5], x: 420, y: 1230, from: 'B', to: 'L', rot: -3}, () => phone(400, 780, (sw, sh) => {
+    g.fillStyle = INK; g.font = `900 40px ${UF}`; g.textAlign = 'center'; g.fillText('주문 확인', sw / 2, 150);
+    g.fillStyle = WHITE; rr(30, 190, sw - 60, 200, 28); g.fill(); g.fillStyle = '#FFE2D1'; rr(54, 216, 120, 120, 22); g.fill();
+    g.fillStyle = ORA; ell(114, 276, 30, 30); g.fill(); g.fillStyle = INK; g.font = `700 30px ${UF}`; g.textAlign = 'left'; g.fillText('운동화 1켤레', 194, 266); g.fillStyle = '#7C7699'; g.font = `500 24px ${UF}`; g.fillText('장바구니 상품', 194, 306);
+    g.fillStyle = PUR; g.font = `900 44px ${UF}`; g.textAlign = 'center'; g.fillText('결제할까요?', sw / 2, 480);
+    const tap = b(34.2), done = t >= tap + .15;
+    g.fillStyle = '#ECE8F8'; rr(36, 540, 150, 90, 45); g.fill(); g.fillStyle = INK; g.font = `700 30px ${UF}`; g.fillText('취소', 111, 597);
+    g.fillStyle = done ? MINT : PUR; rr(200, 540, sw - 236, 90, 45); g.fill(); g.fillStyle = WHITE; g.fillText(done ? '확인했어요 ✓' : '결제하기', 200 + (sw - 236) / 2, 597);
+    const ta = t - tap; if (ta > 0 && ta < .6) { g.strokeStyle = 'rgba(108,59,255,.6)'; g.lineWidth = 6; ell(290, 585, 30 + ta * 160, 30 + ta * 160); g.globalAlpha = 1 - ta / .6; g.stroke(); g.globalAlpha = 1; }
+  }));
+  E(t, {t0: b(32.6), t1: S[5], x: 850, y: 1420, from: 'R', to: 'R'}, () => robot(130, t, {wave: false}));
+  E(t, {t0: b(33.2), t1: S[5], x: 830, y: 1130, from: 'P', to: 'P'}, () => { g.fillStyle = WHITE; rr(-170, -70, 340, 130, 60); g.fill(); g.beginPath(); g.moveTo(10, 50); g.lineTo(40, 110); g.lineTo(60, 50); g.fill(); pen('먼저 물어볼게요!', 58, PUR); });
+
+  // 5b — can't see secrets
+  E(t, {t0: S[5], t1: S[6], x: 540, y: 440, from: 'T', to: 'T'}, () => head('비밀번호·카드번호는', 130, PUR, 'center'));
+  E(t, {t0: b(37), t1: S[6], x: 540, y: 680, from: 'Z', to: 'B'}, () => head('못 봐요', 240, ORA, 'center'));
+  E(t, {t0: b(36.6), t1: S[6], x: 540, y: 1130, from: 'P', to: 'P'}, () => shield(210));
+  E(t, {t0: b(37.6), t1: S[6], x: 830, y: 1420, from: 'R', to: 'R', rot: 8}, () => { cardShape(300); g.translate(110, -70); noSign(60); });
+  E(t, {t0: b(38), t1: S[6], x: 250, y: 1430, from: 'L', to: 'L', rot: -6}, () => {
+    g.save(); g.shadowColor = 'rgba(40,20,120,.25)'; g.shadowBlur = 24; g.shadowOffsetY = 10; g.fillStyle = WHITE; rr(-170, -55, 340, 110, 30); g.fill(); g.restore();
+    g.fillStyle = INK; for (let i = 0; i < 6; i++) { ell(-120 + i * 40, 0, 12, 12); g.fill(); } g.translate(150, -40); noSign(40); });
+
+  // 6 — price
+  E(t, {t0: S[6], t1: S[7], x: 540, y: 450, from: 'T', to: 'T'}, () => head('가격은?', 190, PUR, 'center'));
+  E(t, {t0: b(42), t1: S[7], x: 540, y: 690, from: 'Z', to: 'L'}, () => head('기본 무료', 215, ORA, 'center'));
+  E(t, {t0: b(42.4), t1: S[7], x: 520, y: 1110, from: 'P', to: 'P', rot: -8}, a => { g.rotate(Math.sin(a * 6) * .06 * Math.exp(-a * 2));
+    g.save(); g.shadowColor = 'rgba(40,20,120,.35)'; g.shadowBlur = 40; g.shadowOffsetY = 20; const gr = g.createLinearGradient(-250, -150, 250, 150); gr.addColorStop(0, PUR2); gr.addColorStop(1, PUR); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(-200, -150); g.lineTo(210, -150); g.lineTo(300, 0); g.lineTo(210, 150); g.lineTo(-200, 150); g.quadraticCurveTo(-240, 150, -240, 110); g.lineTo(-240, -110); g.quadraticCurveTo(-240, -150, -200, -150); g.fill(); g.restore();
+    g.fillStyle = CREAM; ell(220, 0, 24, 24); g.fill(); g.font = `210px ${HF}`; g.fillStyle = WHITE; g.textAlign = 'center'; g.fillText('0원', -20, 72); });
+  confetti(t, b(42.4), 520, 1080);
+  E(t, {t0: b(43.5), t1: S[7], x: 280, y: 1450, from: 'F', to: 'F', rot: -5}, () => pen('* 기본 요금제 기준', 66, PUR));
+  E(t, {t0: b(43), t1: S[7], x: 850, y: 1400, from: 'B', to: 'B'}, a => { g.translate(0, -Math.abs(Math.sin(a * 5)) * 60); robot(120, t, {happy: true}); });
+
+  // 7 — rollout
+  E(t, {t0: S[7], t1: S[8], x: 70, y: 420, from: 'L', to: 'L'}, () => head('9월 미국에서 시작', 125, PUR));
+  E(t, {t0: b(51.5), t1: S[8], x: 1010, y: 600, from: 'R', to: 'R'}, () => head('이제 한국 차례!', 150, ORA, 'right'));
+  const ST = [['미국·캐나다', 260, 820], ['일본·싱가포르', 800, 960], ['영국·호주', 280, 1110], ['EU', 820, 1260], ['한국', 540, 1440]];
+  const segT = k => { const n = ST.length - 1, f = clamp(k) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i; return [ST[i][1] + (ST[i + 1][1] - ST[i][1]) * u, ST[i][2] + (ST[i + 1][2] - ST[i][2]) * u, Math.atan2(ST[i + 1][2] - ST[i][2], ST[i + 1][1] - ST[i][1])]; };
+  if (t >= b(48) && t < S[8]) {
+    const k = io(lin(t, b(48), b(52))); g.save(); g.globalAlpha = 1 - lin(t, S[8] - .2, S[8]); g.strokeStyle = PUR2; g.lineWidth = 8; g.setLineDash([22, 16]); g.lineCap = 'round'; g.beginPath(); g.moveTo(ST[0][1], ST[0][2]);
+    for (let q = 0; q <= 1; q += .01) { if (q > k) break; const [x, y] = segT(q); g.lineTo(x, y); } g.stroke(); g.setLineDash([]);
+    const [px, py, pa] = segT(k); g.translate(px, py); g.rotate(pa); g.fillStyle = ORA; g.beginPath(); g.moveTo(44, 0); g.lineTo(-30, -34); g.lineTo(-16, 0); g.lineTo(-30, 34); g.fill(); g.restore();
+  }
+  ST.forEach(([n, x, y], i) => E(t, {t0: b(48) + i * b(4) / 4 - .05, t1: S[8], x, y, from: 'P', to: 'P'}, () => pill(n, i === 4 ? 70 : 46, i === 4 ? ORA : PUR, WHITE, UF, 900)));
+
+  // 8 — outro
+  E(t, {t0: S[8] + .1, t1: 30, x: 0, y: 1560, from: 'B', to: 'F', d: 600, back: 1}, () => skyline(LAV, 1));
+  E(t, {t0: S[8], t1: 30, x: 70, y: 420, from: 'L', to: 'F'}, () => head('AI 비서 전쟁,', 150, PUR));
+  E(t, {t0: b(55), t1: 30, x: 540, y: 650, from: 'Z', to: 'F'}, () => head('한국 상륙!', 215, ORA, 'center'));
+  E(t, {t0: b(55.5), t1: 30, x: 540, y: 1010, from: 'B', to: 'F', d: 1000}, () => robot(200, t));
+  E(t, {t0: b(57), t1: 30, x: 540, y: 1480, from: 'B', to: 'F'}, a => { g.scale(1 + Math.sin(a * 6) * .03, 1 + Math.sin(a * 6) * .03); pill('써볼래요?  ›', 64, PUR, WHITE, UF, 900); });
+  E(t, {t0: b(56.5), t1: 30, x: 540, y: 1640, from: 'F', to: 'F'}, () => { g.font = `500 28px ${UF}`; g.fillStyle = 'rgba(255,255,255,.95)'; g.textAlign = 'center'; g.fillText('출처: Meta 뉴스룸(2026.12.10) · ZDNet Korea · 전자신문', 0, 0); });
+
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  swipe(t);
+  overlayGrain();
+}
+
+const ALL = '메타가한국에풀었다!AI비서뮤즈(Muse)챗봇이랑뭐가달라?말만하는게아니라직접다해요!무엇을해드릴까요정보검색하기식당예약이메일보내기상품주문결제준비앱을닫아도계속일해요작업을맡겨주세요진행중완료백그라운드에서도척척한국앱이랑연결11번가G마켓무신사올리브영요기요쏘카마이리얼트립이제연결돼요결제전엔꼭물어봐요확인운동화1켤레장바구니상품결제할까요취소결제하기확인했어요✓먼저물어볼게요비밀번호·카드번호는못봐요가격은?기본무료₩0*요금제기준9월미국에서시작이제한국차례캐나다일본싱가포르영국호주EU전쟁,상륙써볼래요›출처:Meta뉴스룸(2026.12.10)ZDNetKorea전자신문뉴스0원·9:41*' + SCR;
+Promise.all([`100px ${HF}`, `500 100px ${UF}`, `700 100px ${UF}`, `900 100px ${UF}`, `100px ${PF}`].map(f => document.fonts.load(f, ALL))).then(() => document.fonts.ready).then(() => {
+  window.seek = seek;
+  if (!new URLSearchParams(location.search).has('render')) { const t0 = performance.now(); const loop = () => { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; loop(); }
+  else seek(0);
+});
+</script>
+</body>
+</html>
