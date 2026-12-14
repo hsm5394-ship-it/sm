@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>이번 주 AI 뉴스 TOP 4</title>
+<style>html,body{margin:0;background:#0B0B0D;overflow:hidden}canvas{display:block;width:1080px;height:1920px}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Weekly AI news, Dec 7-13 2026, as kinetic typography.
+// Facts: OpenAI GPT-6.3 Astra (Dec 11), Google Nano Banana 3 (Dec 8), TIME Person of the Year (Dec 10),
+// Krafton board decision (Dec 1, reported through Dec 3).
+window.DURATION = 30; window.FPS = 30;
+const W = 1080, H = 1920, CX = W / 2;
+const C = {bg: '#0B0B0D', ink: '#F4F1EA', dim: '#77736C', red: '#FF4B33', green: '#2BD38E'};
+const g = document.getElementById('c').getContext('2d');
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lin = (t, a, b) => clamp((t - a) / (b - a));
+const outE = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const outBack = x => { const c = 2.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+const BHS = s => `400 ${s}px BHS`, NK = (w, s) => `${w} ${s}px NotoKR`;
+
+// one line of type, letters arriving one by one
+// mode: 'up' (rise + fade), 'slam' (scale down from big), 'drop' (fall in per letter)
+function line(t, t0, t1, str, y, {font = NK(900, 120), color = C.ink, mode = 'up', stagger = .035, size = 1, align = 'center', x = CX, exit = 'up'} = {}) {
+  if (t < t0 || t > t1 + .4) return;
+  g.save(); g.font = font; g.textBaseline = 'alphabetic';
+  const chars = [...str]; const widths = chars.map(c => g.measureText(c).width);
+  const total = widths.reduce((a, b) => a + b, 0);
+  let cx = align === 'center' ? x - total / 2 : x;
+  const out = lin(t, t1, t1 + .3);
+  chars.forEach((ch, i) => {
+    const a = t - (t0 + i * stagger);
+    if (a < 0) { cx += widths[i]; return; }
+    let k = clamp(a / .45), sx = 1, dy = 0, al = 1, rot = 0;
+    if (mode === 'up') { dy = (1 - outE(k)) * 90; al = outE(k); }
+    if (mode === 'slam') { const s = 1 + (1 - outBack(clamp(a / .35))) * -1; sx = Math.max(.01, 2.6 - 1.6 * outE(clamp(a / .28))); al = clamp(a / .12); }
+    if (mode === 'drop') { dy = -(1 - outBack(clamp(a / .4))) * 160; rot = (1 - outE(k)) * (hash(i + str.length) - .5) * .6; al = clamp(a / .15); }
+    if (out > 0) { if (exit === 'up') { dy -= io(out) * 140; } else { sx *= 1 + io(out) * .4; } al *= 1 - io(out); }
+    g.save(); g.globalAlpha = al; g.fillStyle = color;
+    g.translate(cx + widths[i] / 2, y + dy); g.rotate(rot); g.scale(sx * size, sx * size);
+    g.textAlign = 'center'; g.fillText(ch, 0, 0); g.restore();
+    cx += widths[i];
+  });
+  g.restore();
+}
+// a number that rolls from a to b
+function roller(t, t0, t1, tEnd, a, b, y, {font = BHS(300), color = C.ink, fmt = v => v.toFixed(2), suffix = '', sfont = NK(900, 90), scol = color, shake = 0} = {}) {
+  if (t < t0 || t > tEnd + .4) return;
+  const k = io(lin(t, t0, t1)); const v = a + (b - a) * k;
+  const out = lin(t, tEnd, tEnd + .3);
+  g.save(); g.globalAlpha = clamp((t - t0) / .15) * (1 - io(out));
+  const pop = 1 + (1 - outE(clamp((t - t0) / .4))) * .25;
+  const sh = shake * (t < t1 + .3 && t > t1 ? Math.sin(t * 90) * (1 - (t - t1) / .3) * 14 : 0);
+  g.translate(CX + sh, y - io(out) * 120); g.scale(pop, pop);
+  g.font = font; const s = fmt(v); const w1 = g.measureText(s).width;
+  g.font = sfont; const w2 = suffix ? g.measureText(suffix).width + 16 : 0;
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.font = font; g.fillStyle = color; g.fillText(s, -(w1 + w2) / 2, 0);
+  if (suffix) { g.font = sfont; g.fillStyle = scol; g.fillText(suffix, -(w1 + w2) / 2 + w1 + 16, 0); }
+  g.restore();
+}
+// dots: one per person
+function people(t, t0, tEnd, n, y, color, label) {
+  if (t < t0 || t > tEnd + .4) return;
+  const out = io(lin(t, tEnd, tEnd + .3));
+  const cols = 10, step = 62, x0 = CX - (cols - 1) * step / 2;
+  g.save(); g.globalAlpha = 1 - out;
+  for (let i = 0; i < n; i++) {
+    const k = outBack(clamp((t - t0 - i * .012) / .3)); if (k <= 0) continue;
+    g.fillStyle = color; g.beginPath(); g.arc(x0 + (i % cols) * step, y + Math.floor(i / cols) * step, 20 * k, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+function flash(t, at, col = '#fff', d = .18) { const a = 1 - lin(t, at, at + d); if (t >= at && a > 0) { g.save(); g.globalAlpha = a * .22; g.fillStyle = col; g.fillRect(0, 0, W, H); g.restore(); } }
+
+
+const ACC = ['#C6FF3D', '#5CE1FF', '#FFB13D', '#FF5FA2'];
+const ent = (t, a, d = .45) => outE(lin(t, a, a + d));
+const SEG = [[2.2, 8.6], [8.6, 14.4], [14.4, 20.4], [20.4, 26.4]];
+const HITS = [0.5, 1.3, 2.2, 4.0, 5.4, 8.6, 10.6, 12.2, 14.4, 16.2, 17.6, 20.4, 22.0, 23.0, 26.4];
+function punch(t) { let s = 1; for (const h of HITS) { const a = t - h; if (a >= 0 && a < .35) s += .04 * (1 - a / .35) ** 2; } return s; }
+
+// huge outlined story number behind the type
+function bigNum(t, i) {
+  const [a, b] = SEG[i]; if (t < a || t > b + .3) return;
+  const k = outE(clamp((t - a) / .6)), out = io(lin(t, b - .1, b + .25));
+  g.save(); g.globalAlpha = (1 - out) * .9; g.translate(CX + (1 - k) * 200 - out * 200, 1000);
+  g.font = BHS(760); g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = ACC[i] + '55';
+  g.strokeText('0' + (i + 1), 0, 260); g.restore();
+}
+// marker sweep behind a word
+function marker(t, t0, t1, x, y, w, h, col) {
+  if (t < t0 || t > t1 + .3) return;
+  const k = io(clamp((t - t0) / .35)), out = 1 - io(lin(t, t1, t1 + .3));
+  g.save(); g.globalAlpha = out; g.fillStyle = col; g.fillRect(x - w / 2, y - h * .78, w * k, h); g.restore();
+}
+// selection box drawing itself (for the image-editing story)
+function selectBox(t, t0, t1, x, y, w, h, col) {
+  if (t < t0 || t > t1 + .3) return;
+  const k = io(clamp((t - t0) / .5)), out = 1 - io(lin(t, t1, t1 + .3)), P = 2 * (w + h) * k;
+  g.save(); g.globalAlpha = out; g.strokeStyle = col; g.lineWidth = 6; g.setLineDash([22, 14]); g.lineDashOffset = -t * 60;
+  const pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]; let rem = P; g.beginPath(); g.moveTo(x, y);
+  for (let i = 1; i < 5 && rem > 0; i++) { const [px0, py0] = pts[i - 1], [px1, py1] = pts[i]; const L = Math.hypot(px1 - px0, py1 - py0); const f = Math.min(1, rem / L); g.lineTo(px0 + (px1 - px0) * f, py0 + (py1 - py0) * f); rem -= L; }
+  g.stroke(); g.setLineDash([]); g.fillStyle = col;
+  if (k >= 1) for (const [px, py] of pts.slice(0, 4)) g.fillRect(px - 10, py - 10, 20, 20);
+  g.restore();
+}
+function progress(t) {
+  const a = ent(t, 2.2, .4) * (1 - io(lin(t, 26.4, 26.8))); if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  SEG.forEach(([s0, s1], i) => {
+    const x = 80 + i * 236, w = 216, f = clamp((t - s0) / (s1 - s0));
+    g.fillStyle = '#2A2A2E'; g.fillRect(x, 150, w, 10); g.fillStyle = ACC[i]; g.fillRect(x, 150, w * f, 10);
+  });
+  g.font = NK(700, 34); g.fillStyle = C.dim; g.textAlign = 'left'; g.fillText('이번 주 AI 뉴스 · 12월 2주차', 80, 230);
+  g.restore();
+}
+
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  progress(t);
+  const s = punch(t); g.translate(CX, 960); g.scale(s, s); g.translate(-CX, -960);
+  for (let i = 0; i < 4; i++) bigNum(t, i);
+
+  // hook
+  line(t, 0.1, 2.0, '이번 주 AI', 820, {font: NK(900, 130), mode: 'slam', stagger: .05});
+  line(t, 0.5, 2.0, '딱 4개만', 1010, {font: NK(900, 130), color: ACC[0], mode: 'drop', stagger: .07});
+  line(t, 1.3, 2.0, '알면 돼요', 1180, {font: NK(900, 110), mode: 'up'});
+
+  // 01 OpenAI
+  line(t, 2.3, 8.3, '오픈AI', 560, {font: NK(900, 64), color: C.dim});
+  marker(t, 2.6, 8.3, CX, 700, 880, 120, ACC[0]);
+  line(t, 2.6, 8.3, 'GPT-6.3 Astra', 700, {font: BHS(100), color: C.bg, mode: 'up', stagger: .03});
+  line(t, 4.0, 8.3, '일 하나를', 900, {font: NK(900, 90), mode: 'up'});
+  roller(t, 4.4, 5.2, 8.3, 0, 24, 1180, {font: BHS(300), color: ACC[0], fmt: v => Math.round(v), suffix: '시간', sfont: NK(900, 110), shake: 1});
+  line(t, 5.4, 8.3, '혼자 붙잡고 해냅니다', 1340, {font: NK(900, 76), mode: 'up', stagger: .03});
+  line(t, 6.7, 8.3, '+ 소리·영상까지 직접 이해', 1480, {font: NK(700, 54), color: C.dim, mode: 'up', stagger: .02});
+
+  // 02 Google
+  line(t, 8.7, 14.1, '구글', 560, {font: NK(900, 64), color: C.dim});
+  line(t, 8.9, 14.1, '나노 바나나 3', 720, {font: NK(900, 120), color: ACC[1], mode: 'drop', stagger: .05});
+  line(t, 10.0, 14.1, '사진 속', 920, {font: NK(900, 90), mode: 'up'});
+  selectBox(t, 10.6, 14.1, 300, 975, 480, 170, ACC[1]);
+  line(t, 10.6, 14.1, '물건 하나만', 1100, {font: NK(900, 110), mode: 'slam', stagger: .04});
+  line(t, 12.2, 14.1, '골라서 고쳐요', 1300, {font: NK(900, 100), color: ACC[1], mode: 'up', stagger: .04});
+  line(t, 12.9, 14.1, '+ 이미지를 레이어로 분리', 1450, {font: NK(700, 54), color: C.dim, stagger: .02});
+
+  // 03 TIME
+  line(t, 14.5, 20.1, '타임지', 560, {font: NK(900, 64), color: C.dim});
+  line(t, 14.7, 20.1, '올해의 인물', 740, {font: NK(900, 140), mode: 'slam', stagger: .06});
+  line(t, 16.2, 20.1, '앤트로픽 CEO', 940, {font: NK(900, 72), color: ACC[2], mode: 'up'});
+  marker(t, 16.6, 20.1, CX, 1100, 830, 130, ACC[2]);
+  line(t, 16.6, 20.1, '다리오 아모데이', 1100, {font: NK(900, 104), color: C.bg, mode: 'up', stagger: .04});
+  line(t, 17.6, 20.1, 'AI가 올해의 얼굴이', 1300, {font: NK(900, 84), mode: 'up', stagger: .03});
+  line(t, 18.3, 20.1, '됐어요', 1420, {font: NK(900, 84), color: ACC[2], mode: 'drop', stagger: .08});
+
+  // 04 Krafton
+  line(t, 20.5, 26.1, '배그 만든', 560, {font: NK(900, 64), color: C.dim});
+  line(t, 20.7, 26.1, '크래프톤', 720, {font: NK(900, 130), color: ACC[3], mode: 'drop', stagger: .07});
+  line(t, 21.6, 26.1, 'AI에 쏟는 돈', 900, {font: NK(900, 84), mode: 'up'});
+  roller(t, 22.0, 23.0, 26.1, 0, 5270, 1160, {font: BHS(270), color: ACC[3], fmt: v => Math.round(v).toLocaleString('ko-KR'), suffix: '억 원', sfont: NK(900, 96), shake: 1});
+  line(t, 23.6, 26.1, 'AI 데이터센터 회사까지', 1330, {font: NK(900, 76), mode: 'up', stagger: .03});
+  line(t, 24.3, 26.1, "새로 세워요 · '크래프톤 그리드'", 1460, {font: NK(700, 50), color: C.dim, stagger: .02});
+
+  // outro
+  line(t, 26.5, 30.5, 'AI 뉴스,', 860, {font: NK(900, 130), mode: 'slam', stagger: .06});
+  line(t, 27.0, 30.5, '매주 30초로', 1040, {font: NK(900, 120), color: ACC[0], mode: 'up', stagger: .05});
+  line(t, 27.9, 30.5, '출처: OpenAI · Google · TIME · 크래프톤 공시 (2026.12)', 1780, {font: NK(700, 32), color: C.dim, stagger: .006});
+}
+
+const base = '../node_modules/@fontsource/';
+const faces = [
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-korean-700-normal.woff2)`, {weight: '600 700'}),
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-korean-900-normal.woff2)`, {weight: '800 900'}),
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-latin-700-normal.woff2)`, {weight: '600 900', unicodeRange: 'U+0000-00FF'}),
+  new FontFace('BHS', `url(${base}black-han-sans/files/black-han-sans-korean-400-normal.woff2)`),
+  new FontFace('BHS', `url(${base}black-han-sans/files/black-han-sans-latin-400-normal.woff2)`, {unicodeRange: 'U+0000-00FF'}),
+];
+Promise.all(faces.map(f => f.load().then(x => document.fonts.add(x)))).then(() => {
+  window.seek = seek;
+  if (!new URLSearchParams(location.search).has('render')) {
+    const t0 = performance.now(); const loop = () => { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; loop();
+  } else seek(0);
+});
+</script>
+</body>
+</html>

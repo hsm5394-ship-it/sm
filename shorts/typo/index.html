@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>0.72 — 키네틱 타이포</title>
+<style>html,body{margin:0;background:#0E0E10;overflow:hidden}canvas{display:block;width:1080px;height:1920px}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Kinetic-typography short: Korea's fertility story told with type alone.
+// Figures: Statistics Korea vital statistics (2025 preliminary).
+window.DURATION = 30; window.FPS = 30;
+const W = 1080, H = 1920, CX = W / 2;
+const C = {bg: '#0E0E10', ink: '#F4F1EA', dim: '#77736C', red: '#FF4B33', green: '#2BD38E'};
+const g = document.getElementById('c').getContext('2d');
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lin = (t, a, b) => clamp((t - a) / (b - a));
+const outE = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const outBack = x => { const c = 2.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+const BHS = s => `400 ${s}px BHS`, NK = (w, s) => `${w} ${s}px NotoKR`;
+
+// one line of type, letters arriving one by one
+// mode: 'up' (rise + fade), 'slam' (scale down from big), 'drop' (fall in per letter)
+function line(t, t0, t1, str, y, {font = NK(900, 120), color = C.ink, mode = 'up', stagger = .035, size = 1, align = 'center', x = CX, exit = 'up'} = {}) {
+  if (t < t0 || t > t1 + .4) return;
+  g.save(); g.font = font; g.textBaseline = 'alphabetic';
+  const chars = [...str]; const widths = chars.map(c => g.measureText(c).width);
+  const total = widths.reduce((a, b) => a + b, 0);
+  let cx = align === 'center' ? x - total / 2 : x;
+  const out = lin(t, t1, t1 + .3);
+  chars.forEach((ch, i) => {
+    const a = t - (t0 + i * stagger);
+    if (a < 0) { cx += widths[i]; return; }
+    let k = clamp(a / .45), sx = 1, dy = 0, al = 1, rot = 0;
+    if (mode === 'up') { dy = (1 - outE(k)) * 90; al = outE(k); }
+    if (mode === 'slam') { const s = 1 + (1 - outBack(clamp(a / .35))) * -1; sx = Math.max(.01, 2.6 - 1.6 * outE(clamp(a / .28))); al = clamp(a / .12); }
+    if (mode === 'drop') { dy = -(1 - outBack(clamp(a / .4))) * 160; rot = (1 - outE(k)) * (hash(i + str.length) - .5) * .6; al = clamp(a / .15); }
+    if (out > 0) { if (exit === 'up') { dy -= io(out) * 140; } else { sx *= 1 + io(out) * .4; } al *= 1 - io(out); }
+    g.save(); g.globalAlpha = al; g.fillStyle = color;
+    g.translate(cx + widths[i] / 2, y + dy); g.rotate(rot); g.scale(sx * size, sx * size);
+    g.textAlign = 'center'; g.fillText(ch, 0, 0); g.restore();
+    cx += widths[i];
+  });
+  g.restore();
+}
+// a number that rolls from a to b
+function roller(t, t0, t1, tEnd, a, b, y, {font = BHS(300), color = C.ink, fmt = v => v.toFixed(2), suffix = '', sfont = NK(900, 90), scol = color, shake = 0} = {}) {
+  if (t < t0 || t > tEnd + .4) return;
+  const k = io(lin(t, t0, t1)); const v = a + (b - a) * k;
+  const out = lin(t, tEnd, tEnd + .3);
+  g.save(); g.globalAlpha = clamp((t - t0) / .15) * (1 - io(out));
+  const pop = 1 + (1 - outE(clamp((t - t0) / .4))) * .25;
+  const sh = shake * (t < t1 + .3 && t > t1 ? Math.sin(t * 90) * (1 - (t - t1) / .3) * 14 : 0);
+  g.translate(CX + sh, y - io(out) * 120); g.scale(pop, pop);
+  g.font = font; const s = fmt(v); const w1 = g.measureText(s).width;
+  g.font = sfont; const w2 = suffix ? g.measureText(suffix).width + 16 : 0;
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.font = font; g.fillStyle = color; g.fillText(s, -(w1 + w2) / 2, 0);
+  if (suffix) { g.font = sfont; g.fillStyle = scol; g.fillText(suffix, -(w1 + w2) / 2 + w1 + 16, 0); }
+  g.restore();
+}
+// dots: one per person
+function people(t, t0, tEnd, n, y, color, label) {
+  if (t < t0 || t > tEnd + .4) return;
+  const out = io(lin(t, tEnd, tEnd + .3));
+  const cols = 10, step = 62, x0 = CX - (cols - 1) * step / 2;
+  g.save(); g.globalAlpha = 1 - out;
+  for (let i = 0; i < n; i++) {
+    const k = outBack(clamp((t - t0 - i * .012) / .3)); if (k <= 0) continue;
+    g.fillStyle = color; g.beginPath(); g.arc(x0 + (i % cols) * step, y + Math.floor(i / cols) * step, 20 * k, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+function flash(t, at, col = '#fff', d = .18) { const a = 1 - lin(t, at, at + d); if (t >= at && a > 0) { g.save(); g.globalAlpha = a * .22; g.fillStyle = col; g.fillRect(0, 0, W, H); g.restore(); } }
+
+// camera punch on hits
+const HITS = [1.2, 2.1, 4.4, 8.0, 11.0, 12.2, 17.6, 20.6, 22.2, 23.6, 26.0];
+function punch(t) { let s = 1; for (const h of HITS) { const a = t - h; if (a >= 0 && a < .35) s += .045 * (1 - a / .35) ** 2; } return s; }
+
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  // background: deep, warmer when the story turns
+  const warm = lin(t, 19.6, 20.6) * (1 - lin(t, 28.8, 29.6));
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  if (warm > 0) { const gr = g.createRadialGradient(CX, 960, 0, CX, 960, 1100); gr.addColorStop(0, `rgba(43,211,142,${.16 * warm})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  const s = punch(t); g.translate(CX, 960); g.scale(s, s); g.translate(-CX, -960);
+
+  // 1. 1970 — a million babies
+  line(t, 0.15, 3.3, '1970년', 700, {font: NK(900, 96), color: C.dim, mode: 'up'});
+  line(t, 0.55, 3.3, '한 해에 태어난 아기', 840, {font: NK(900, 84), mode: 'up', stagger: .03});
+  roller(t, 1.2, 2.1, 3.3, 0, 100, 1120, {font: BHS(330), fmt: v => Math.round(v), suffix: '만 명', sfont: NK(900, 110)});
+  flash(t, 2.1);
+
+  // 2. 2023 — 230 thousand
+  line(t, 3.5, 6.2, '2023년', 700, {font: NK(900, 96), color: C.dim});
+  roller(t, 3.7, 4.4, 6.2, 100, 23, 1000, {font: BHS(330), color: C.red, fmt: v => Math.round(v), suffix: '만 명', sfont: NK(900, 110), shake: 1});
+  line(t, 4.8, 6.2, '4분의 1도 안 돼요', 1220, {font: NK(900, 76), mode: 'up', stagger: .03});
+
+  // 3. 4.53 → 0.72
+  line(t, 6.4, 11.8, '엄마 한 명이 평생 낳는 아이', 640, {font: NK(900, 66), stagger: .025});
+  roller(t, 6.9, 7.3, 7.95, 0, 4.53, 1000, {font: BHS(380), fmt: v => v.toFixed(2), suffix: '명', sfont: NK(900, 100)});
+  line(t, 6.9, 7.95, '1970', 1180, {font: BHS(80), color: C.dim});
+  roller(t, 8.0, 10.6, 11.8, 4.53, 0.72, 1000, {font: BHS(380), color: C.red, fmt: v => v.toFixed(2), suffix: '명', sfont: NK(900, 100), shake: 1});
+  if (t >= 8.0 && t < 11.8) { // the year ticks under the number
+    const y = Math.round(1970 + 53 * io(lin(t, 8.0, 10.6)));
+    line(t, 8.0, 11.5, String(y), 1180, {font: BHS(80), color: C.dim, stagger: 0, mode: 'up'});
+  }
+  // stamp
+  if (t >= 11.0 && t < 12.1) {
+    const a = t - 11.0, k = Math.max(1, 3 - 2 * outE(clamp(a / .22)));
+    g.save(); g.translate(CX, 1390); g.rotate(-.08); g.scale(k, k); g.globalAlpha = clamp(a / .08) * (1 - lin(t, 11.8, 12.1));
+    g.strokeStyle = C.red; g.lineWidth = 10; g.beginPath(); g.roundRect(-300, -95, 600, 150, 18); g.stroke();
+    g.font = NK(900, 92); g.fillStyle = C.red; g.textAlign = 'center'; g.fillText('세계 최저', 0, 15); g.restore();
+  }
+
+  // 4. what 0.72 means over generations
+  line(t, 12.2, 19.2, '이대로라면', 440, {font: NK(900, 92), color: C.red, mode: 'slam', stagger: .05});
+  line(t, 13.0, 19.2, '부모 세대 100명', 640, {font: NK(900, 62), align: 'left', x: 120});
+  people(t, 13.3, 19.2, 100, 700, C.ink);
+  line(t, 15.2, 19.2, '자녀 36명', 1420, {font: NK(900, 62), align: 'left', x: 120, color: C.red});
+  people(t, 15.4, 19.2, 36, 1480, C.red);
+  // grandchildren replace the parents' block
+  if (t >= 17.2) {
+    const k = io(lin(t, 17.2, 17.6));
+    g.save(); g.globalAlpha = k * (1 - io(lin(t, 19.2, 19.5)));
+    g.fillStyle = C.bg; g.fillRect(0, 580, W, 720); g.restore();
+    line(t, 17.6, 19.2, '손주', 980, {font: NK(900, 110), mode: 'up'});
+    roller(t, 17.6, 17.9, 19.2, 0, 13, 1240, {font: BHS(260), color: C.red, fmt: v => Math.round(v), suffix: '명', sfont: NK(900, 90)});
+  }
+
+  // 5. the turn
+  line(t, 19.6, 21.9, '그런데', 900, {font: NK(900, 150), mode: 'drop', stagger: .09, exit: 'zoom'});
+  line(t, 20.6, 21.9, '2년 연속', 1090, {font: NK(900, 84), color: C.green, mode: 'up'});
+  line(t, 22.2, 25.6, '2024년', 640, {font: NK(900, 84), color: C.dim});
+  roller(t, 22.2, 22.6, 25.6, 0.72, 0.75, 860, {font: BHS(230), color: C.green, fmt: v => v.toFixed(2)});
+  line(t, 23.6, 25.6, '2025년', 1060, {font: NK(900, 84), color: C.dim});
+  roller(t, 23.6, 24.0, 25.6, 0.75, 0.80, 1280, {font: BHS(230), color: C.green, fmt: v => v.toFixed(2)});
+  line(t, 24.4, 25.6, '9년 만의 반등', 1480, {font: NK(900, 84), mode: 'up', stagger: .04});
+  flash(t, 22.2, C.green); flash(t, 23.6, C.green);
+
+  // 6. question + end card
+  line(t, 26.0, 30.5, '이 반등,', 860, {font: NK(900, 130), mode: 'slam', stagger: .06});
+  line(t, 26.7, 30.5, '계속될까요?', 1040, {font: NK(900, 130), color: C.green, mode: 'up', stagger: .05});
+  line(t, 27.6, 30.5, '출처: 통계청 인구동향조사 · 2025년은 잠정', 1780, {font: NK(700, 32), color: C.dim, stagger: .008});
+}
+
+const base = '../node_modules/@fontsource/';
+const faces = [
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-korean-700-normal.woff2)`, {weight: '600 700'}),
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-korean-900-normal.woff2)`, {weight: '800 900'}),
+  new FontFace('NotoKR', `url(${base}noto-sans-kr/files/noto-sans-kr-latin-700-normal.woff2)`, {weight: '600 900', unicodeRange: 'U+0000-00FF'}),
+  new FontFace('BHS', `url(${base}black-han-sans/files/black-han-sans-korean-400-normal.woff2)`),
+  new FontFace('BHS', `url(${base}black-han-sans/files/black-han-sans-latin-400-normal.woff2)`, {unicodeRange: 'U+0000-00FF'}),
+];
+Promise.all(faces.map(f => f.load().then(x => document.fonts.add(x)))).then(() => {
+  window.seek = seek;
+  if (!new URLSearchParams(location.search).has('render')) {
+    const t0 = performance.now(); const loop = () => { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; loop();
+  } else seek(0);
+});
+</script>
+</body>
+</html>
