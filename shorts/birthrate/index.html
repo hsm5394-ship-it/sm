@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>한국 출산율 54년</title>
+<style>
+  html,body{margin:0;background:#F3EFE6;overflow:hidden}
+  canvas{display:block;width:1080px;height:1920px}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Korean total fertility rate and births, 1970-2025.
+// Source: Statistics Korea vital statistics, as tabulated on Wikipedia "Demographics of South Korea" (2025 preliminary).
+const TFR = {1970:4.53,1971:4.54,1972:4.12,1973:4.07,1974:3.77,1975:3.43,1976:3.00,1977:2.99,1978:2.64,1979:2.90,
+1980:2.82,1981:2.57,1982:2.39,1983:2.06,1984:1.74,1985:1.66,1986:1.58,1987:1.53,1988:1.55,1989:1.56,1990:1.57,
+1991:1.71,1992:1.76,1993:1.654,1994:1.656,1995:1.634,1996:1.574,1997:1.537,1998:1.464,1999:1.425,2000:1.480,
+2001:1.309,2002:1.178,2003:1.191,2004:1.164,2005:1.085,2006:1.132,2007:1.259,2008:1.192,2009:1.149,2010:1.226,
+2011:1.244,2012:1.297,2013:1.187,2014:1.205,2015:1.239,2016:1.172,2017:1.052,2018:0.977,2019:0.918,2020:0.837,
+2021:0.808,2022:0.778,2023:0.721,2024:0.748,2025:0.800};
+const BIRTHS = {1970:1006645,1971:1024773,1972:952780,1973:965521,1974:922823,1975:874030,1976:796331,1977:825339,
+1978:750728,1979:862669,1980:862835,1981:867409,1982:848312,1983:769155,1984:674793,1985:655489,1986:636019,
+1987:623831,1988:633092,1989:639431,1990:649738,1991:709275,1992:730678,1993:715826,1994:721185,1995:715020,
+1996:691226,1997:675394,1998:641594,1999:620668,2000:640089,2001:559934,2002:496911,2003:495036,2004:476958,
+2005:438707,2006:451759,2007:496822,2008:465892,2009:444849,2010:470171,2011:471265,2012:484550,2013:436455,
+2014:435435,2015:438420,2016:406243,2017:357771,2018:326822,2019:302676,2020:272337,2021:260562,2022:249186,
+2023:230028,2024:238343,2025:254457};
+
+window.DURATION = 30; window.FPS = 30;
+const W = 1080, H = 1920;
+const C = {bg:'#F3EFE6', ink:'#1B1B1F', sub:'#6B675F', grid:'#DCD6CA', red:'#E0402A', green:'#14936A', gold:'#C98A12'};
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+
+// ---------- timing helpers ----------
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lin = (t,a,b)=>clamp((t-a)/(b-a));
+const outExpo = x=>x>=1?1:1-Math.pow(2,-10*x);
+const ioCubic = x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const outBack = x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const ent = (t,a,d=.5)=>outExpo(lin(t,a,a+d));        // entrance 0..1
+const ext = (t,a,d=.25)=>1-ioCubic(lin(t,a,a+d));      // exit 1..0
+const vis = (t,a,b,d=.45)=>Math.min(ent(t,a,d),ext(t,b,d*.5));
+
+// Year shown at time t: piecewise keyframes, slowing at the beats.
+const YK = [[2.6,1970],[6.2,1983],[7.1,1983],[9.4,2002],[10.3,2002],[12.8,2018],[13.7,2018],[15.4,2023]];
+const YK2 = [[21.6,2023],[22.5,2024],[23.2,2024],[24.0,2025]];
+function yearAt(t){
+  const K = t>=21.6 ? YK2 : YK;
+  if(t<=K[0][0]) return K[0][1];
+  for(let i=1;i<K.length;i++) if(t<=K[i][0]){const [t0,y0]=K[i-1],[t1,y1]=K[i];return y0+(y1-y0)*ioCubic((t-t0)/(t1-t0))}
+  return K[K.length-1][1];
+}
+function tfrAt(y){const a=Math.floor(y),b=Math.min(2025,a+1),f=y-a;return TFR[a]+(TFR[b]-TFR[a])*f}
+function birthsAt(y){const a=Math.floor(y),b=Math.min(2025,a+1),f=y-a;return BIRTHS[a]+(BIRTHS[b]-BIRTHS[a])*f}
+
+// ---------- chart geometry ----------
+const CH = {x0:120, x1:990, y0:560, y1:1240, ymax:5};
+const px = y=>CH.x0+(y-1970)/(2025-1970)*(CH.x1-CH.x0);
+const py = v=>CH.y1-(v/CH.ymax)*(CH.y1-CH.y0);
+
+const F = (w,s,fam='NotoKR')=>`${w} ${s}px ${fam}`;
+function text(s,x,y,{font=F(700,48),color=C.ink,align='left',alpha=1,base='alphabetic',track=0}={}){
+  if(alpha<=0) return; g.save(); g.globalAlpha*=alpha; g.font=font; g.fillStyle=color; g.textAlign=align; g.textBaseline=base;
+  if(track) g.letterSpacing=track+'px';
+  g.fillText(s,x,y); g.restore();
+}
+function rrect(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+
+// pill callout pointing at a data point
+function callout(t,t0,t1,year,label,color,side=1,dy=-150){
+  const a = vis(t,t0,t1,.5); if(a<=0) return;
+  const x=px(year), y=py(TFR[year]); const s=outBack(clamp(lin(t,t0,t0+.45)));
+  g.save(); g.globalAlpha=a;
+  // ring on the point
+  g.strokeStyle=color; g.lineWidth=6; g.beginPath(); g.arc(x,y,14+10*(1-s),0,Math.PI*2); g.stroke();
+  // leader
+  const lx = x + side*20, ly = y+dy;
+  g.lineWidth=4; g.beginPath(); g.moveTo(x,y+(dy<0?-18:18)); g.lineTo(lx,ly+(dy<0?40:-40)); g.stroke();
+  // pill
+  g.font=F(800,42); const tw=g.measureText(label).width; const pw=tw+52, ph=78;
+  let bx = side>0 ? lx-26 : lx-pw+26; bx = clamp(bx, 40, W-40-pw);
+  const by = dy<0 ? ly-ph+40 : ly-40;
+  g.translate(bx+pw/2,by+ph/2); g.scale(s,s); g.translate(-(bx+pw/2),-(by+ph/2));
+  g.fillStyle=color; rrect(bx,by,pw,ph,39); g.fill();
+  g.fillStyle='#fff'; g.textBaseline='middle'; g.fillText(label,bx+26,by+ph/2+2);
+  g.restore();
+}
+
+function drawChart(t, alpha, yEnd){
+  if(alpha<=0) return;
+  g.save(); g.globalAlpha=alpha;
+  // grid
+  g.font=F(500,34); g.fillStyle=C.sub; g.textAlign='right'; g.textBaseline='middle';
+  for(let v=0;v<=5;v++){const y=py(v);g.strokeStyle=C.grid;g.lineWidth=2;g.beginPath();g.moveTo(CH.x0,y);g.lineTo(CH.x1,y);g.stroke();g.fillText(v,CH.x0-22,y)}
+  g.textAlign='center'; g.textBaseline='top';
+  for(const yr of [1970,1980,1990,2000,2010,2020]) g.fillText(yr,px(yr),CH.y1+20);
+  // replacement level 2.1
+  const flash = t>6.4&&t<9 ? .55+.45*Math.sin((t-6.4)*12) : 1;
+  g.save(); g.setLineDash([16,12]); g.strokeStyle=C.gold; g.globalAlpha*=flash; g.lineWidth=4;
+  g.beginPath(); g.moveTo(CH.x0,py(2.1)); g.lineTo(CH.x1,py(2.1)); g.stroke(); g.restore();
+  text('인구 유지선 2.1', px(1984.5), py(2.1)-18, {font:F(700,34), color:C.gold, alpha:1-lin(t,20.8,21.3)});
+  // the line
+  const draw = (from,to,color)=>{
+    if(to<=from) return;
+    g.save(); g.strokeStyle=color; g.lineWidth=10; g.lineJoin='round'; g.lineCap='round';
+    g.beginPath(); g.moveTo(px(from),py(tfrAt(from)));
+    for(let y=Math.floor(from)+1;y<to;y++) g.lineTo(px(y),py(TFR[y]));
+    g.lineTo(px(to),py(tfrAt(to))); g.stroke(); g.restore();
+  };
+  // area under
+  g.save(); const grd=g.createLinearGradient(0,CH.y0,0,CH.y1); grd.addColorStop(0,'rgba(224,64,42,.20)'); grd.addColorStop(1,'rgba(224,64,42,0)');
+  g.fillStyle=grd; g.beginPath(); g.moveTo(px(1970),CH.y1);
+  for(let y=1970;y<Math.min(yEnd,2023);y++) g.lineTo(px(y),py(TFR[y]));
+  const ye=Math.min(yEnd,2023); g.lineTo(px(ye),py(tfrAt(ye))); g.lineTo(px(ye),CH.y1); g.closePath(); g.fill(); g.restore();
+  draw(1970, Math.min(yEnd,2023), C.red);
+  if(yEnd>2023) draw(2023, yEnd, C.green);
+  // live head
+  const hx=px(yEnd), hy=py(tfrAt(yEnd)); const hc = yEnd>2023.01?C.green:C.red;
+  const pulse = 1+.25*Math.sin(t*9);
+  g.fillStyle=hc; g.globalAlpha*=.25; g.beginPath(); g.arc(hx,hy,26*pulse,0,Math.PI*2); g.fill();
+  g.globalAlpha=alpha; g.beginPath(); g.arc(hx,hy,14,0,Math.PI*2); g.fill();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(hx,hy,6,0,Math.PI*2); g.fill();
+  g.restore();
+}
+
+function header(t){
+  // small kicker always on
+  const k = ent(t,0,.5);
+  text('대한민국 합계출산율', 90, 180, {font:F(700,40), color:C.sub, alpha:k});
+  // headlines by phase
+  const H1 = [
+    [0,2.5,'1970년, 엄마 한 명이', '아이 4.5명을 낳았어요'],
+    [2.5,6.2,'50년 동안 무슨 일이', '일어났을까?'],
+    [6.2,9.4,'1983년, 2.1 아래로', '인구가 줄기 시작할 선'],
+    [9.4,12.8,'2002년, 1.3 아래', "'초저출산' 국가로"],
+    [12.8,15.4,'2018년, 1명도 안 돼요', 'OECD에서 유일하게'],
+    [15.4,18.0,'2023년 0.72', '역대 최저'],
+    [18.0,21.2,'태어나는 아기 수는', '4분의 1 아래로'],
+    [21.2,26.6,'그런데…', '2년 연속 반등했어요'],
+    [26.6,30.5,'이 반등,', '계속될까요?'],
+  ];
+  for(const [a,b,l1,l2] of H1){
+    const v=Math.min(ent(t,a+.12,.4),1-ioCubic(lin(t,b-.12,b+.06))); if(v<=0) continue; const dy=(1-ent(t,a+.12,.5))*40;
+    const accent = a>=21.2&&a<26.6 ? C.green : (a>=15.4&&a<18 ? C.red : C.ink);
+    text(l1, 90, 290+dy, {font:F(900,72), alpha:v});
+    text(l2, 90, 390+dy, {font:F(900,72), color:accent, alpha:v});
+  }
+}
+
+function readout(t, y, alpha){
+  if(alpha<=0) return;
+  const yr = Math.round(Math.min(y,2025));
+  const v = tfrAt(y);
+  const col = y>2023.01 ? C.green : (v<2.1 ? C.red : C.ink);
+  text(String(yr)+'년', 90, 1430, {font:F(700,56), color:C.sub, alpha});
+  text(v.toFixed(2), 90, 1630, {font:`400 230px BHS`, color:col, alpha});
+  text('명', 90+measure(v.toFixed(2),'400 230px BHS')+18, 1630, {font:F(800,64), color:col, alpha});
+  // births
+  const b = Math.round(birthsAt(y));
+  g.save(); g.globalAlpha*=alpha; g.fillStyle=C.grid; g.fillRect(90,1680,900,3); g.restore();
+  text('그 해 태어난 아기', 90, 1762, {font:F(700,42), color:C.sub, alpha});
+  const mw = measure('명',F(800,44));
+  text('명', 990, 1768, {font:F(800,44), color:C.ink, alpha, align:'right'});
+  text(b.toLocaleString('ko-KR'), 990-mw-10, 1768, {font:`400 84px BHS`, color:C.ink, alpha, align:'right'});
+  if(yr===2025) text('*2025년은 잠정치', 990, 1440, {font:F(500,32), color:C.sub, alpha, align:'right'});
+}
+function measure(s,font){g.save();g.font=font;const w=g.measureText(s).width;g.restore();return w}
+
+// Births comparison: 1 dot = 10,000 babies
+function dots(t){
+  const a = vis(t,17.9,21.3,.4); if(a<=0) return;
+  g.save(); g.globalAlpha=a;
+  const cols=10, step=40, rad=15;
+  const blocks=[[1970,BIRTHS[1970],C.ink,100,18.1],[2023,BIRTHS[2023],C.red,560,19.0]];
+  for(const [yr,n,col,x0,ts] of blocks){
+    const cnt=Math.round(n/10000), y0=760;
+    const tv=ent(t,ts,.4);
+    text(yr+'년', x0, 610, {font:F(800,48), color:col, alpha:tv});
+    text(cnt+'만 명', x0, 710, {font:'400 92px BHS', color:col, alpha:tv});
+    for(let i=0;i<cnt;i++){
+      const ti = ts + .2 + i*0.008;
+      const s = outBack(clamp(lin(t,ti,ti+.3))); if(s<=0) continue;
+      const cx=x0+rad+(i%cols)*step, cy=y0+rad+Math.floor(i/cols)*step;
+      g.fillStyle=col; g.beginPath(); g.arc(cx,cy,rad*s,0,Math.PI*2); g.fill();
+    }
+  }
+  const p=ent(t,19.8,.5);
+  text('1970년의', 560, 960, {font:F(700,44), color:C.sub, alpha:p});
+  text('22.9%', 560, 1080, {font:'400 120px BHS', color:C.red, alpha:p});
+  text('● 한 개 = 아기 1만 명', 100, 1320, {font:F(600,36), color:C.sub, alpha:ent(t,18.4)});
+  g.restore();
+}
+
+function footer(t){
+  text('출처: 통계청 인구동향조사 (2025년은 잠정)', 90, 1862, {font:F(500,30), color:C.sub, alpha:ent(t,.3)});
+}
+
+window.seek = function(t){
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+  const y = yearAt(t);
+  // chart visible except during dots
+  const chA = Math.min(ent(t,0.4,.6), 1-vis(t,17.9,21.3,.4));
+  drawChart(t, chA, y);
+  callout(t,6.2,9.25,1983,'2.06',C.gold,1,-140);
+  callout(t,9.4,12.65,2002,'1.18',C.red,1,-170);
+  callout(t,12.8,15.25,2018,'0.98',C.red,-1,-170);
+  callout(t,15.4,17.8,2023,'0.72',C.red,-1,-180);
+  callout(t,22.5,23.7,2024,'0.75',C.green,-1,-200);
+  callout(t,24.0,30.5,2025,'0.80',C.green,-1,-220);
+  readout(t, y, chA);
+  dots(t);
+  header(t);
+  footer(t);
+};
+
+// fonts first, then announce readiness
+const base='../node_modules/@fontsource/';
+const faces=[
+  new FontFace('NotoKR',`url(${base}noto-sans-kr/files/noto-sans-kr-korean-500-normal.woff2)`,{weight:'500'}),
+  new FontFace('NotoKR',`url(${base}noto-sans-kr/files/noto-sans-kr-korean-700-normal.woff2)`,{weight:'600 700'}),
+  new FontFace('NotoKR',`url(${base}noto-sans-kr/files/noto-sans-kr-korean-900-normal.woff2)`,{weight:'800 900'}),
+  new FontFace('NotoKR',`url(${base}noto-sans-kr/files/noto-sans-kr-latin-700-normal.woff2)`,{weight:'500 900',unicodeRange:'U+0000-00FF'}),
+  new FontFace('BHS',`url(${base}black-han-sans/files/black-han-sans-korean-400-normal.woff2)`),
+  new FontFace('BHS',`url(${base}black-han-sans/files/black-han-sans-latin-400-normal.woff2)`,{unicodeRange:'U+0000-00FF'}),
+];
+const seekFn = window.seek; window.seek = undefined;
+Promise.all(faces.map(f=>f.load().then(x=>document.fonts.add(x)))).then(()=>{
+  window.seek = seekFn;
+  const q = new URLSearchParams(location.search);
+  if(!q.has('render')){ // live preview loops
+    const t0=performance.now(); const loop=()=>{seekFn(((performance.now()-t0)/1000)%DURATION);requestAnimationFrame(loop)}; loop();
+  } else seekFn(0);
+});
+</script>
+</body>
+</html>
